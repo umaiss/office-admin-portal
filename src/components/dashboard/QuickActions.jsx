@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 
-export default function QuickActions({ onAddExpense, onUploadReceipt }) {
+export default function QuickActions({ onAddExpense, onUploadReceipt, systemStatus = "Checking API…" }) {
   const navigate = useNavigate();
 
   const actions = [
@@ -61,8 +61,8 @@ export default function QuickActions({ onAddExpense, onUploadReceipt }) {
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-primary via-transparent to-transparent" />
         <div className="relative z-10 flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="font-label-md text-label-md text-secondary uppercase">
-            System Operational
+          <span className="font-label-md text-label-md text-secondary">
+            {systemStatus}
           </span>
         </div>
       </div>

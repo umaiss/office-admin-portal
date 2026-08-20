@@ -1,386 +1,52 @@
-import React, { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadCsv } from "../../utils/exportCsv.js";
 import { useToast } from "../../context/ToastContext.jsx";
+import { swaggerPettyCashApi } from "../../lib/api.js";
 
-const categoryBreakdown = [
-  { label: "Software", amount: "$45,200", dot: "bg-primary" },
-  { label: "Travel", amount: "$32,150", dot: "bg-tertiary" },
-  { label: "Hardware", amount: "$18,400", dot: "bg-secondary" },
-  { label: "Marketing", amount: "$15,800", dot: "bg-outline" },
-  { label: "Office", amount: "$13,042", dot: "bg-surface-dim" },
-];
-
-const bars = [30, 45, 85, 20, 60, 35, 50];
-
-const expenseHistory = [
-  {
-    id: "#TXN-94021",
-    date: "Oct 24, 2023",
-    staff: "Sarah Jenkins",
-    category: "Software",
-    supplier: "Adobe Creative Cloud",
-    status: "Approved",
-    statusColor: "bg-on-primary-container text-primary border-primary",
-    amount: "$52.99",
-  },
-  {
-    id: "#TXN-94018",
-    date: "Oct 23, 2023",
-    staff: "Michael Chen",
-    category: "Travel",
-    supplier: "Uber Technologies",
-    status: "Pending",
-    statusColor:
-      "bg-surface-container text-secondary border-outline-variant",
-    amount: "$24.50",
-  },
-  {
-    id: "#TXN-93992",
-    date: "Oct 22, 2023",
-    staff: "Elena Rodriguez",
-    category: "Office",
-    supplier: "Staples Inc.",
-    status: "Approved",
-    statusColor: "bg-on-primary-container text-primary border-primary",
-    amount: "$142.10",
-  },
-  {
-    id: "#TXN-93985",
-    date: "Oct 21, 2023",
-    staff: "David Smith",
-    category: "Hardware",
-    supplier: "Apple Store",
-    status: "Rejected",
-    statusColor: "bg-error-container text-error border-error",
-    amount: "$1,299.00",
-  },
-];
+const money = (value) => `PKR ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const label = (value) => value ? String(value).replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : "—";
+const normalize = (response) => Array.isArray(response) ? response : response?.data || [];
+const color = ["#d32f2f", "#617188", "#49596e", "#c8c6c5", "#9aa7b8", "#8b4d4d"];
+const shortDate = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const shortRef = (id) => id ? `#${String(id).slice(0, 8)}` : "—";
+const iconForCategory = { TRANSPORT: "directions_car", FUEL: "local_gas_station", OFFICE_SUPPLIES: "inventory_2", COURIER: "local_shipping", MAINTENANCE_REPAIRS: "build", UTILITIES: "bolt", MEALS_REFRESHMENTS: "restaurant", PRINTING_STATIONERY: "print", GUEST_HOSPITALITY: "celebration", MISCELLANEOUS: "receipt_long", OTHER: "receipt_long" };
+const categoryStyleFor = { TRANSPORT: "bg-blue-50 text-blue-700", FUEL: "bg-orange-50 text-orange-700", OFFICE_SUPPLIES: "bg-indigo-50 text-indigo-700", COURIER: "bg-purple-50 text-purple-700", MAINTENANCE_REPAIRS: "bg-amber-50 text-amber-700", UTILITIES: "bg-yellow-50 text-yellow-700", MEALS_REFRESHMENTS: "bg-rose-50 text-rose-700", PRINTING_STATIONERY: "bg-cyan-50 text-cyan-700", GUEST_HOSPITALITY: "bg-pink-50 text-pink-700", MISCELLANEOUS: "bg-slate-100 text-slate-700", OTHER: "bg-slate-100 text-slate-700" };
 
 export default function MonthlyExpense() {
-  const [month, setMonth] = useState("October 2023");
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const [year, setYear] = useState(currentYear);
+  const [month, setMonth] = useState(currentMonth);
   const [category, setCategory] = useState("");
-  const expenseSectionRef = useRef(null);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const sectionRef = useRef(null);
   const { showToast } = useToast();
 
-  const filteredHistory = useMemo(() => {
-    if (!category) return expenseHistory;
-    return expenseHistory.filter((e) => e.category === category);
-  }, [category]);
+  useEffect(() => { let active = true; setLoading(true); setError(""); swaggerPettyCashApi.listEntries(new URLSearchParams({ year: String(year), month: String(month), page: "1", limit: "100" }).toString()).then((response) => { if (active) setRows(normalize(response)); }).catch((err) => { if (active) { setRows([]); setError(err.message || "Unable to load the live monthly report."); } }).finally(() => active && setLoading(false)); return () => { active = false; }; }, [year, month]);
 
-  function handleExportCsv() {
-    downloadCsv(
-      "monthly-expense-history.csv",
-      [
-        { key: "id", label: "Transaction ID" },
-        { key: "date", label: "Date" },
-        { key: "staff", label: "Staff Name" },
-        { key: "category", label: "Category" },
-        { key: "supplier", label: "Supplier" },
-        { key: "status", label: "Status" },
-        { key: "amount", label: "Amount" },
-      ],
-      filteredHistory
-    );
-    showToast(`Exported ${filteredHistory.length} transactions for ${month}.`);
-  }
-
-  function scrollToHistory() {
-    expenseSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  return (
-    <>
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-        <div>
-          <h2 className="font-display-lg text-display-lg text-on-surface">
-            Monthly Expense Overview
-          </h2>
-          <p className="font-body-lg text-body-lg text-secondary mt-2">
-            {month}
-            {category && (
-              <span className="text-primary"> • Filtered: {category}</span>
-            )}
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <select
-            value={month}
-            onChange={(e) => {
-              setMonth(e.target.value);
-              showToast(`Now showing data for ${e.target.value}.`);
-            }}
-            className="h-10 px-4 rounded border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface cursor-pointer"
-          >
-            <option>October 2023</option>
-            <option>September 2023</option>
-            <option>August 2023</option>
-          </select>
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="h-10 px-4 rounded border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface cursor-pointer"
-          >
-            <option value="">All Categories</option>
-            <option value="Software">Software</option>
-            <option value="Travel">Travel</option>
-            <option value="Hardware">Hardware</option>
-            <option value="Office">Office</option>
-          </select>
-          <button
-            onClick={handleExportCsv}
-            className="h-10 px-4 rounded bg-primary-container text-on-primary font-label-md text-label-md uppercase hover:bg-primary transition-colors shadow-sm"
-          >
-            Export
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md hover:-translate-y-0.5 transition-transform">
-          <p className="font-label-md text-label-md text-secondary uppercase mb-1">
-            Total Monthly Spend
-          </p>
-          <div className="flex items-baseline gap-2">
-            <h3 className="font-headline-md text-headline-md text-on-surface">
-              $124,592.00
-            </h3>
-            <span className="font-label-md text-label-md text-error flex items-center">
-              <span className="material-symbols-outlined text-[14px]">
-                arrow_upward
-              </span>{" "}
-              12%
-            </span>
-          </div>
-          <div className="h-12 w-full mt-4 flex items-end gap-1">
-            <div className="w-full bg-error-container rounded-t h-[30%]" />
-            <div className="w-full bg-error-container rounded-t h-[40%]" />
-            <div className="w-full bg-error-container rounded-t h-[20%]" />
-            <div className="w-full bg-error-container rounded-t h-[60%]" />
-            <div className="w-full bg-error-container rounded-t h-[45%]" />
-            <div className="w-full bg-error-container rounded-t h-[80%]" />
-            <div className="w-full bg-primary rounded-t h-full" />
-          </div>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md hover:-translate-y-0.5 transition-transform">
-          <p className="font-label-md text-label-md text-secondary uppercase mb-1">
-            Top Category
-          </p>
-          <h3 className="font-headline-md text-headline-md text-on-surface">
-            Software Licenses
-          </h3>
-          <p className="font-body-md text-body-md text-secondary mt-1">
-            $45,200 (36% of total)
-          </p>
-          <div className="mt-4 flex items-center gap-2">
-            <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-secondary">
-                computer
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center">
-              <span className="material-symbols-outlined text-secondary">
-                cloud
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md hover:-translate-y-0.5 transition-transform">
-          <p className="font-label-md text-label-md text-secondary uppercase mb-1">
-            Most Frequent Supplier
-          </p>
-          <h3 className="font-headline-md text-headline-md text-on-surface">
-            AWS Cloud Services
-          </h3>
-          <p className="font-body-md text-body-md text-secondary mt-1">
-            142 Transactions
-          </p>
-          <div className="mt-4">
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-low text-on-surface-variant font-label-md text-label-md border border-outline-variant">
-              <span className="w-2 h-2 rounded-full bg-primary-container" />{" "}
-              Status: Active
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Chart + Category Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter">
-        <div className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md flex flex-col">
-          <h3 className="font-headline-md text-headline-md text-on-surface mb-stack-md">
-            Daily Spend Analysis
-          </h3>
-          <div className="flex-1 min-h-[280px] flex items-end gap-3 pl-10 pb-8 border-l border-b border-outline-variant relative">
-            <div className="absolute left-0 top-0 bottom-8 -translate-x-full pr-2 flex flex-col justify-between text-right font-mono-sm text-mono-sm text-secondary">
-              <span>$10k</span>
-              <span>$8k</span>
-              <span>$6k</span>
-              <span>$4k</span>
-              <span>$2k</span>
-              <span>$0</span>
-            </div>
-            {bars.map((h, i) => (
-              <div
-                key={i}
-                className={`flex-1 rounded-t relative group transition-colors ${
-                  i === 2
-                    ? "bg-primary shadow-[0_0_10px_rgba(211,47,47,0.3)]"
-                    : "bg-surface-container hover:bg-surface-variant"
-                }`}
-                style={{ height: `${h}%` }}
-              />
-            ))}
-            <div className="absolute bottom-0 left-10 right-0 flex justify-between font-mono-sm text-mono-sm text-secondary translate-y-6">
-              <span>01</span>
-              <span>05</span>
-              <span>10</span>
-              <span>15</span>
-              <span>20</span>
-              <span>25</span>
-              <span>31</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex flex-col">
-          <div className="p-stack-md border-b border-outline-variant bg-surface-bright">
-            <h3 className="font-headline-md text-headline-md text-on-surface">
-              Category Breakdown
-            </h3>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            <table className="w-full text-left">
-              <thead className="bg-surface font-label-md text-label-md text-secondary uppercase sticky top-0">
-                <tr>
-                  <th className="py-3 px-4 font-medium">Category</th>
-                  <th className="py-3 px-4 font-medium text-right">
-                    Amount
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant font-body-md text-body-md text-on-surface">
-                {categoryBreakdown.map((c) => (
-                  <tr
-                    key={c.label}
-                    className="hover:bg-surface-container-low transition-colors"
-                  >
-                    <td className="py-3 px-4 flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${c.dot}`} />
-                      {c.label}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-sm text-mono-sm">
-                      {c.amount}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="p-3 border-t border-outline-variant bg-surface-bright text-center">
-            <button
-              onClick={scrollToHistory}
-              className="text-primary font-label-md text-label-md hover:underline"
-            >
-              View Full Report
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Expense History */}
-      <section
-        ref={expenseSectionRef}
-        className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-sm scroll-mt-4"
-      >
-        <div className="p-stack-md border-b border-outline-variant bg-surface-bright flex justify-between items-center">
-          <h3 className="font-headline-md text-headline-md text-on-surface">
-            Expense History
-          </h3>
-          <button
-            onClick={handleExportCsv}
-            className="text-primary font-label-md text-label-md hover:underline flex items-center gap-1"
-          >
-            <span className="material-symbols-outlined text-[18px]">
-              download
-            </span>{" "}
-            Download CSV
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-surface font-label-md text-label-md text-secondary uppercase">
-              <tr>
-                <th className="py-3 px-4 font-medium">Transaction ID</th>
-                <th className="py-3 px-4 font-medium">Date</th>
-                <th className="py-3 px-4 font-medium">Staff Name</th>
-                <th className="py-3 px-4 font-medium">Category</th>
-                <th className="py-3 px-4 font-medium">Supplier</th>
-                <th className="py-3 px-4 font-medium">Status</th>
-                <th className="py-3 px-4 font-medium text-right">Amount</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant font-body-md text-body-md text-on-surface">
-              {filteredHistory.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-center py-8 text-secondary">
-                    No transactions in this category.
-                  </td>
-                </tr>
-              )}
-              {filteredHistory.map((row) => (
-                <tr
-                  key={row.id}
-                  className="hover:bg-surface-container-low transition-colors"
-                >
-                  <td className="py-4 px-4 font-mono-sm text-secondary">
-                    {row.id}
-                  </td>
-                  <td className="py-4 px-4">{row.date}</td>
-                  <td className="py-4 px-4 font-medium">{row.staff}</td>
-                  <td className="py-4 px-4">{row.category}</td>
-                  <td className="py-4 px-4">{row.supplier}</td>
-                  <td className="py-4 px-4">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-medium border ${row.statusColor}`}
-                    >
-                      {row.status}
-                    </span>
-                  </td>
-                  <td className="py-4 px-4 text-right font-semibold">
-                    {row.amount}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="p-3 border-t border-outline-variant bg-surface-bright flex justify-between items-center">
-          <p className="text-label-md text-secondary">
-            Showing {filteredHistory.length} of {expenseHistory.length} transactions
-          </p>
-          <div className="flex gap-2">
-            <button
-              onClick={() => showToast("You're on the first page.")}
-              className="p-1 rounded border border-outline-variant hover:bg-surface-container-low transition-colors"
-            >
-              <span className="material-symbols-outlined">
-                chevron_left
-              </span>
-            </button>
-            <button
-              onClick={() => showToast("No more transactions to show.")}
-              className="p-1 rounded border border-outline-variant hover:bg-surface-container-low transition-colors"
-            >
-              <span className="material-symbols-outlined">
-                chevron_right
-              </span>
-            </button>
-          </div>
-        </div>
-      </section>
-    </>
-  );
+  const categories = useMemo(() => [...new Set(rows.map((row) => row.category).filter(Boolean))].sort(), [rows]);
+  const filtered = useMemo(() => category ? rows.filter((row) => row.category === category) : rows, [rows, category]);
+  const total = filtered.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const categoryTotals = useMemo(() => Object.entries(filtered.reduce((acc, row) => { acc[row.category || "OTHER"] = (acc[row.category || "OTHER"] || 0) + Number(row.amount || 0); return acc; }, {})).sort((a, b) => b[1] - a[1]), [filtered]);
+  const supplierTotals = useMemo(() => Object.entries(filtered.reduce((acc, row) => { const key = row.supplier?.trim() || "Unspecified supplier"; acc[key] = (acc[key] || 0) + Number(row.amount || 0); return acc; }, {})).sort((a, b) => b[1] - a[1]), [filtered]);
+  const daily = useMemo(() => { const days = new Date(year, month, 0).getDate(); const values = Array.from({ length: days }, () => 0); filtered.forEach((row) => { const day = Number(String(row.entryDate || "").slice(8, 10)); if (day >= 1 && day <= days) values[day - 1] += Number(row.amount || 0); }); return values; }, [filtered, year, month]);
+  const maxDaily = Math.max(...daily, 0);
+  const topCategory = categoryTotals[0];
+  const topSupplier = supplierTotals[0];
+  const monthName = new Date(year, month - 1, 1).toLocaleString("en-US", { month: "long" });
+  const monthOptions = Array.from({ length: year < currentYear ? 12 : currentMonth }, (_, index) => index + 1);
+  const exportRows = filtered.map((row) => ({ id: row.id, date: row.entryDate, staff: row.staff?.name || row.createdBy?.name || "Admin", category: label(row.category), categoryRaw: row.category, supplier: row.supplier || "—", status: row.needsReview ? "NEEDS_REVIEW" : (row.source || "MANUAL"), amount: money(row.amount) }));
+  function exportReport() { downloadCsv(`monthly-petty-cash-${year}-${String(month).padStart(2, "0")}.csv`, [{ key: "id", label: "Transaction ID" }, { key: "date", label: "Date" }, { key: "staff", label: "Staff" }, { key: "category", label: "Category" }, { key: "supplier", label: "Supplier" }, { key: "status", label: "Status" }, { key: "amount", label: "Amount" }], exportRows); showToast(`Exported ${exportRows.length} live transactions.`); }
+  return <>
+    <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4"><div><h2 className="font-display-lg text-display-lg text-on-surface">Monthly Expense Overview</h2><p className="font-body-lg text-body-lg text-secondary mt-2">{monthName} {year}{category && <span className="text-primary"> • Filtered: {label(category)}</span>}</p></div><div className="flex gap-3"><select value={month} onChange={(e) => { setMonth(Number(e.target.value)); setCategory(""); }} className="h-10 px-4 rounded border border-outline-variant bg-surface-container-lowest">{monthOptions.map((value) => <option key={value} value={value}>{new Date(2024, value - 1, 1).toLocaleString("en-US", { month: "long" })}</option>)}</select><input type="number" min="2000" max={currentYear} value={year} onChange={(e) => { const next = Math.min(currentYear, Math.max(2000, Number(e.target.value) || currentYear)); setYear(next); if (next === currentYear && month > currentMonth) setMonth(currentMonth); setCategory(""); }} className="h-10 w-24 px-3 rounded border border-outline-variant bg-surface-container-lowest" /><select value={category} onChange={(e) => setCategory(e.target.value)} className="h-10 px-4 rounded border border-outline-variant bg-surface-container-lowest"><option value="">All Categories</option>{categories.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select><button disabled={!filtered.length} onClick={exportReport} className="h-10 px-4 rounded bg-primary-container text-on-primary disabled:opacity-40">Export</button></div></div>
+    {error && <div className="rounded-lg bg-error-container text-on-error-container px-4 py-3">{error}</div>}
+    {loading ? <div className="py-20 text-center text-secondary">Loading live monthly report…</div> : <>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter"><div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md"><p className="font-label-md text-label-md text-secondary mb-1">Total Monthly Spend</p><h3 className="font-headline-md text-headline-md text-on-surface">{money(total)}</h3><p className="text-sm text-secondary mt-2">{filtered.length} live transactions</p></div><div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md"><p className="font-label-md text-label-md text-secondary mb-1">Top Category</p><h3 className="font-headline-md text-headline-md text-on-surface">{topCategory ? label(topCategory[0]) : "—"}</h3><p className="text-sm text-secondary mt-2">{topCategory ? money(topCategory[1]) : "No live category data"}</p></div><div className="bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md"><p className="font-label-md text-label-md text-secondary mb-1">Most Frequent Supplier</p><h3 className="font-headline-md text-headline-md text-on-surface">{topSupplier ? topSupplier[0] : "—"}</h3><p className="text-sm text-secondary mt-2">{topSupplier ? `${money(topSupplier[1])} live spend` : "No live supplier data"}</p></div></div>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-gutter"><div className="xl:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-lg p-stack-md"><h3 className="font-headline-md text-headline-md text-on-surface mb-stack-md">Daily Spend Analysis</h3>{!filtered.length ? <div className="min-h-[280px] flex items-center justify-center text-secondary">No live transactions for this period.</div> : <div className="h-[280px] flex items-end gap-1 pl-8 pb-8 border-l border-b border-outline-variant relative">{daily.map((value, index) => <div key={index} title={`${index + 1} ${monthName}: ${money(value)}`} className="flex-1 rounded-t bg-primary/80 hover:bg-primary" style={{ height: `${maxDaily ? Math.max(2, value / maxDaily * 100) : 2}%` }} />)}<div className="absolute bottom-0 left-8 right-0 flex justify-between text-xs text-secondary translate-y-6"><span>01</span><span>{Math.ceil(daily.length / 2)}</span><span>{daily.length}</span></div></div>}</div><div className="xl:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden"><div className="p-stack-md border-b border-outline-variant bg-surface-bright"><h3 className="font-headline-md text-headline-md text-on-surface">Category Breakdown</h3></div><div className="overflow-y-auto"><table className="w-full text-left"><thead><tr><th className="py-3 px-4">Category</th><th className="py-3 px-4 text-right">Amount</th></tr></thead><tbody>{categoryTotals.length ? categoryTotals.map(([key, value], index) => <tr key={key} className="border-t border-outline-variant"><td className="py-3 px-4"><span className="inline-block w-2 h-2 rounded-full mr-2" style={{ backgroundColor: color[index % color.length] }} />{label(key)}</td><td className="py-3 px-4 text-right">{money(value)}</td></tr>) : <tr><td colSpan="2" className="py-8 text-center text-secondary">No live category data.</td></tr>}</tbody></table></div><div className="p-3 border-t border-outline-variant text-center"><button onClick={() => sectionRef.current?.scrollIntoView({ behavior: "smooth" })} className="text-primary">View Full Report</button></div></div></div>
+      <section ref={sectionRef} className="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden shadow-sm"><div className="p-stack-md border-b border-outline-variant bg-surface-bright flex justify-between items-center"><h3 className="font-headline-md text-headline-md text-on-surface">Expense History</h3><button disabled={!filtered.length} onClick={exportReport} className="text-primary disabled:opacity-40">Download CSV</button></div><div className="overflow-x-auto"><table className="w-full text-left table-fixed"><colgroup><col className="w-[10%]" /><col className="w-[12%]" /><col className="w-[15%]" /><col className="w-[16%]" /><col className="w-[17%]" /><col className="w-[12%]" /><col className="w-[18%]" /></colgroup><thead><tr><th className="py-3 px-4">Transaction ID</th><th className="py-3 px-4">Date</th><th className="py-3 px-4">Staff Name</th><th className="py-3 px-4">Category</th><th className="py-3 px-4">Supplier</th><th className="py-3 px-4">Status</th><th className="py-3 px-4 text-right">Amount</th></tr></thead><tbody>{exportRows.length ? exportRows.map((row) => <tr key={row.id} className="border-t border-outline-variant"><td className="py-4 px-4 font-mono-sm text-mono-sm text-tertiary whitespace-nowrap" title={row.id}>{shortRef(row.id)}</td><td className="py-4 px-4 text-sm whitespace-nowrap">{shortDate(row.date)}</td><td className="py-4 px-4 text-sm font-medium break-words">{row.staff}</td><td className="py-4 px-4"><span className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-xs font-semibold ${categoryStyleFor[row.categoryRaw] || "bg-surface-container-high text-secondary"}`}><span className="material-symbols-outlined text-[15px]">{iconForCategory[row.categoryRaw] || "receipt_long"}</span>{row.category}</span></td><td className="py-4 px-4 text-sm break-words">{row.supplier}</td><td className="py-4 px-4"><span className="px-2 py-1 rounded-full text-xs bg-surface-container whitespace-nowrap">{label(row.status)}</span></td><td className="py-4 px-4 text-right font-mono-sm whitespace-nowrap">{row.amount}</td></tr>) : <tr><td colSpan="7" className="py-10 text-center text-secondary">No live transactions match this period or filter.</td></tr>}</tbody></table></div><div className="p-3 border-t border-outline-variant text-sm text-secondary">Showing {exportRows.length} live transactions</div></section>
+    </>}
+  </>;
 }

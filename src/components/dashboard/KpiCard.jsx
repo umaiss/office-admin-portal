@@ -14,7 +14,7 @@ export default function KpiCard({ title, value, icon, bars }) {
   return (
     <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-stack-lg shadow-[0_4px_6px_-2px_rgba(0,0,0,0.02)] hover:shadow-[0_10px_15px_-3px_rgba(0,0,0,0.05)] transition-shadow">
       <div className="flex justify-between items-start mb-4">
-        <span className="font-label-md text-label-md text-secondary uppercase tracking-wider">
+        <span className="font-label-md text-label-md text-secondary">
           {title}
         </span>
         <span className="material-symbols-outlined text-primary text-xl">

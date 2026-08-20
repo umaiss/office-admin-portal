@@ -7,6 +7,7 @@ const navLinks = [
   { icon: "dashboard", label: "Dashboard", to: "/" },
   { icon: "groups", label: "Office Boys", to: "/office-boys" },
   { icon: "payments", label: "Petty Cash", to: "/petty-cash" },
+  { icon: "military_tech", label: "Employees", to: "/employees" },
   { icon: "analytics", label: "Reports", to: "/reports" },
   { icon: "settings", label: "Settings", to: "/settings" },
 ];

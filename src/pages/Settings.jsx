@@ -1,117 +1,24 @@
-import React, { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import TopBar from "../components/layout/TopBar.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
+import { api } from "../lib/api.js";
 
 export default function Settings() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshProfile } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const [name, setName] = useState(user?.name || "Enterprise Admin");
-  const [notifEnabled, setNotifEnabled] = useState(true);
-
-  function handleSave(e) {
-    e.preventDefault();
-    showToast("Settings saved.");
-  }
-
-  function handleLogout() {
-    logout();
-    showToast("You've been logged out.");
-    navigate("/login", { replace: true });
-  }
-
-  return (
-    <>
-      <TopBar breadcrumb={["Admin", "Settings"]} />
-      <main className="flex-1 overflow-y-auto p-margin-page bg-background">
-        <div className="max-w-container-max mx-auto space-y-stack-lg">
-          <div>
-            <h1 className="font-display-lg text-display-lg text-on-surface">
-              Settings
-            </h1>
-            <p className="font-body-md text-body-md text-secondary mt-1">
-              Manage your account and workspace preferences.
-            </p>
-          </div>
-
-          <form
-            onSubmit={handleSave}
-            className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 max-w-lg space-y-5"
-          >
-            <div className="flex items-center gap-4 pb-4 border-b border-outline-variant">
-              <img
-                src={user?.avatar}
-                alt={name}
-                className="w-14 h-14 rounded-full object-cover border border-outline-variant"
-              />
-              <div>
-                <p className="font-body-md text-body-md font-semibold text-on-surface">
-                  {name}
-                </p>
-                <p className="font-label-md text-label-md text-secondary">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <label className="font-label-md text-label-md text-on-surface-variant font-medium">
-                Display Name
-              </label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full h-10 px-3 border border-outline-variant rounded-lg focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 font-body-md text-body-md"
-              />
-            </div>
-
-            <div className="flex items-center justify-between py-2">
-              <div>
-                <p className="font-body-md text-body-md text-on-surface font-medium">
-                  Email Notifications
-                </p>
-                <p className="font-label-md text-label-md text-secondary">
-                  Get notified about new expenses and tasks.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNotifEnabled((v) => !v)}
-                className={`w-11 h-6 rounded-full transition-colors relative shrink-0 ${
-                  notifEnabled ? "bg-primary-container" : "bg-surface-container-high"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                    notifEnabled ? "translate-x-5" : "translate-x-0.5"
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <button
-                type="submit"
-                className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md uppercase hover:bg-primary transition-colors shadow-sm"
-              >
-                Save Changes
-              </button>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex-1 h-10 rounded-lg border border-error text-error font-label-md text-label-md uppercase hover:bg-error-container transition-colors flex items-center justify-center gap-2"
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  logout
-                </span>
-                Logout
-              </button>
-            </div>
-          </form>
-        </div>
-      </main>
-    </>
-  );
+  const [name, setName] = useState("");
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => setName(user?.name || ""), [user]);
+  async function saveProfile(e) { e.preventDefault(); const value = name.trim(); if (!value) return setError("Display name is required."); if (!user?.id) return setError("Profile ID is unavailable."); setSaving(true); setError(""); try { await api.updateUser(user.id, { name: value }); await refreshProfile?.(); showToast("Profile updated successfully."); } catch (err) { setError(err.message || "Unable to update profile."); } finally { setSaving(false); } }
+  async function changePassword(e) { e.preventDefault(); if (newPassword.length < 8) return setError("Password must contain at least 8 characters."); if (newPassword !== confirmPassword) return setError("Password confirmation does not match."); if (!user?.id) return setError("Profile ID is unavailable."); setPasswordSaving(true); setError(""); try { await api.resetPassword(user.id, newPassword); setNewPassword(""); setConfirmPassword(""); setPasswordOpen(false); showToast("Password changed successfully."); } catch (err) { setError(err.message || "Unable to change password."); } finally { setPasswordSaving(false); } }
+  async function handleLogout() { await logout(); navigate("/login", { replace: true }); }
+  return <><TopBar breadcrumb={["Admin", "Settings"]} /><main className="flex-1 overflow-y-auto p-margin-page bg-background"><div className="max-w-container-max mx-auto space-y-stack-lg"><div><h1 className="font-display-lg text-display-lg text-on-surface">Settings</h1><p className="font-body-md text-body-md text-secondary mt-1">Manage your profile and account security.</p></div>{error && <div className="max-w-2xl rounded-lg bg-error-container text-on-error-container px-4 py-3">{error}</div>}<div className="max-w-2xl bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 space-y-6"><div className="flex items-center gap-4 pb-5 border-b border-outline-variant"><img src={user?.avatar} alt={name || "Admin"} className="w-14 h-14 rounded-full object-cover border border-outline-variant" /><div><p className="font-body-md font-semibold text-on-surface">{user?.name || "Admin"}</p><p className="text-sm text-secondary">{user?.email || "—"}</p><p className="text-xs text-secondary mt-1">Administrator account</p></div></div><form onSubmit={saveProfile} className="space-y-3"><label className="text-sm font-medium text-on-surface">Display name</label><input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="w-full h-11 px-3 border border-outline-variant rounded-lg" /><button disabled={saving} className="h-10 px-5 rounded-lg bg-primary-container text-on-primary disabled:opacity-50">{saving ? "Saving…" : "Save profile"}</button></form><div className="border-t border-outline-variant pt-5 space-y-3"><h2 className="font-headline-md text-headline-md text-on-surface">Account security</h2><p className="text-sm text-secondary">Change your password only when you choose to open the secure form.</p><button type="button" onClick={() => { setError(""); setPasswordOpen(true); }} className="h-10 px-5 rounded-lg border border-outline-variant text-on-surface">Change password</button></div><div className="border-t border-outline-variant pt-5"><button type="button" onClick={handleLogout} className="h-10 w-full rounded-lg border border-error text-error">Logout</button></div><p className="text-xs text-secondary">Notification preferences are not available in the current backend contract.</p></div></div></main>{passwordOpen && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"><form onSubmit={changePassword} className="w-full max-w-md bg-surface-container-lowest rounded-xl shadow-xl p-6 space-y-4"><div><h2 className="font-headline-md text-headline-md">Change password</h2><p className="text-sm text-secondary mt-1">Use at least 8 characters and confirm the new password.</p></div><div><label className="text-sm font-medium">New password</label><input autoFocus required minLength={8} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-11 px-3 mt-1 border border-outline-variant rounded-lg" /></div><div><label className="text-sm font-medium">Confirm password</label><input required minLength={8} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full h-11 px-3 mt-1 border border-outline-variant rounded-lg" /></div><div className="flex gap-3 pt-2"><button type="button" onClick={() => setPasswordOpen(false)} className="flex-1 h-10 rounded-lg border border-outline-variant">Cancel</button><button disabled={passwordSaving} className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary disabled:opacity-50">{passwordSaving ? "Changing…" : "Confirm change"}</button></div></form></div>}</>;
 }

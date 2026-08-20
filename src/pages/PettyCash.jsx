@@ -1,656 +1,93 @@
-import React, { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import TopBar from "../components/layout/TopBar.jsx";
 import NewLedgerEntryDrawer from "../components/petty-cash/NewLedgerEntryDrawer.jsx";
 import Modal from "../components/common/Modal.jsx";
-import Dropdown from "../components/common/Dropdown.jsx";
-import { downloadCsv } from "../utils/exportCsv.js";
+import { downloadBlob, swaggerPettyCashApi } from "../lib/api.js";
 import { useToast } from "../context/ToastContext.jsx";
 
-const topTabs = [
-  { label: "Dashboard", to: "/" },
-  { label: "Staff", to: "/office-boys" },
-  { label: "Finance", to: "/petty-cash" },
-];
-
-const CATEGORY_ICONS = {
-  Fuel: "local_gas_station",
-  Supplies: "inventory_2",
-  Courier: "local_shipping",
-  Food: "restaurant",
-  Other: "receipt_long",
+const CATEGORIES = ["TRANSPORT", "FUEL", "OFFICE_SUPPLIES", "COURIER", "MAINTENANCE_REPAIRS", "UTILITIES", "MEALS_REFRESHMENTS", "PRINTING_STATIONERY", "GUEST_HOSPITALITY", "MISCELLANEOUS", "OTHER"];
+const iconFor = { TRANSPORT: "directions_car", FUEL: "local_gas_station", OFFICE_SUPPLIES: "inventory_2", COURIER: "local_shipping", MAINTENANCE_REPAIRS: "build", UTILITIES: "bolt", MEALS_REFRESHMENTS: "restaurant", PRINTING_STATIONERY: "print", GUEST_HOSPITALITY: "celebration", MISCELLANEOUS: "receipt_long", OTHER: "receipt_long" };
+// Distinct tint per category so the ledger is scannable at a glance instead
+// of every row showing the same plain all-caps text.
+const categoryStyleFor = { TRANSPORT: "bg-blue-50 text-blue-700", FUEL: "bg-orange-50 text-orange-700", OFFICE_SUPPLIES: "bg-indigo-50 text-indigo-700", COURIER: "bg-purple-50 text-purple-700", MAINTENANCE_REPAIRS: "bg-amber-50 text-amber-700", UTILITIES: "bg-yellow-50 text-yellow-700", MEALS_REFRESHMENTS: "bg-rose-50 text-rose-700", PRINTING_STATIONERY: "bg-cyan-50 text-cyan-700", GUEST_HOSPITALITY: "bg-pink-50 text-pink-700", MISCELLANEOUS: "bg-slate-100 text-slate-700", OTHER: "bg-slate-100 text-slate-700" };
+const titleCase = (value) => (value || "").toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const money = (value) => `PKR ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const dateText = (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const dateParts = (value) => {
+  if (!value) return { dayMonth: "—", year: "" };
+  const d = new Date(`${value}T00:00:00`);
+  return {
+    dayMonth: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
+    year: d.toLocaleDateString("en-GB", { year: "numeric" }),
+  };
 };
+const errorText = (error) => error?.message || "The backend request failed. Please try again.";
 
-const initialRows = [
-  {
-    id: 1,
-    date: "24",
-    month: "Oct",
-    year: "2023",
-    person: "Ahmed K.",
-    role: "Office Boy",
-    initials: "OB",
-    category: "Fuel",
-    supplier: "Shell Petrol Station",
-    description: "Refueling corporate van (Plate: DXB 4591).",
-    note: "Mileage: 45,210 km",
-    amount: "$85.00",
-    receipt: true,
-  },
-  {
-    id: 2,
-    date: "24",
-    month: "Oct",
-    year: "2023",
-    person: "Sarah J.",
-    role: "Admin",
-    initials: "AD",
-    category: "Supplies",
-    supplier: "Office Depot",
-    description: "Printer ink cartridges and A4 paper restock.",
-    amount: "$120.50",
-    receipt: true,
-  },
-  {
-    id: 3,
-    date: "23",
-    month: "Oct",
-    year: "2023",
-    person: "Raj M.",
-    role: "Office Boy",
-    initials: "OB",
-    category: "Courier",
-    supplier: "Aramex Courier",
-    description: "Urgent document delivery to Downtown office.",
-    tag: "Owed",
-    amount: "$25.00",
-    receipt: false,
-    pending: true,
-  },
-  {
-    id: 4,
-    date: "22",
-    month: "Oct",
-    year: "2023",
-    person: "Bilal K.",
-    role: "Office Boy",
-    initials: "OB",
-    category: "Fuel",
-    supplier: "PSO Station",
-    description: "Bike fuel refill for courier run.",
-    amount: "$14.20",
-    receipt: true,
-  },
-  {
-    id: 5,
-    date: "21",
-    month: "Oct",
-    year: "2023",
-    person: "Sarah J.",
-    role: "Admin",
-    initials: "AD",
-    category: "Food",
-    supplier: "Metro Cash & Carry",
-    description: "Pantry restock — tea, milk, sugar.",
-    amount: "$32.75",
-    receipt: true,
-  },
-  {
-    id: 6,
-    date: "20",
-    month: "Oct",
-    year: "2023",
-    person: "Raj M.",
-    role: "Office Boy",
-    initials: "OB",
-    category: "Courier",
-    supplier: "TCS Express",
-    description: "Contract documents sent to client office.",
-    amount: "$18.00",
-    receipt: false,
-    pending: true,
-  },
-];
-
-const ROWS_PER_PAGE = 3;
+function Tag({ children, tone = "neutral" }) { const colors = { neutral: "bg-surface-container-high text-on-surface-variant", primary: "bg-primary-container/15 text-primary", warn: "bg-tertiary-fixed text-on-tertiary-fixed", error: "bg-error-container text-on-error-container" }; return <span className={`inline-flex items-center rounded-full px-2 py-1 text-[10px] font-semibold ${colors[tone]}`}>{children}</span>; }
+function normalizeLedger(response) { return Array.isArray(response) ? { data: response, meta: { total: response.length } } : { data: response?.data || [], meta: response?.meta || {} }; }
 
 export default function PettyCash() {
+  const now = new Date();
+  const todayIso = now.toISOString().slice(0, 10);
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  const [year, setYear] = useState(currentYear);
+  const [month, setMonth] = useState(currentMonth);
+  const [ledger, setLedger] = useState({ data: [], meta: {} });
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [rows, setRows] = useState(initialRows);
   const [search, setSearch] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [source, setSource] = useState("");
+  const [category, setCategory] = useState("");
+  const [needsReview, setNeedsReview] = useState(false);
   const [page, setPage] = useState(1);
-  const [previewRow, setPreviewRow] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [adjustmentOpen, setAdjustmentOpen] = useState(false);
+  const [adjustment, setAdjustment] = useState({ type: "TOP_UP", amount: "", reason: "" });
+  const [adjusting, setAdjusting] = useState(false);
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [opening, setOpening] = useState({ amount: "", note: "" });
+  const [openingBusy, setOpeningBusy] = useState(false);
   const { showToast } = useToast();
+  const requestVersion = useRef(0);
 
-  const filteredRows = useMemo(() => {
-    return rows.filter((row) => {
-      const matchesSearch =
-        !search ||
-        row.person.toLowerCase().includes(search.toLowerCase()) ||
-        row.supplier.toLowerCase().includes(search.toLowerCase()) ||
-        row.description.toLowerCase().includes(search.toLowerCase());
-      const matchesSource = !sourceFilter || row.role === sourceFilter;
-      const matchesCategory = !categoryFilter || row.category === categoryFilter;
-      return matchesSearch && matchesSource && matchesCategory;
-    });
-  }, [rows, search, sourceFilter, categoryFilter]);
+  const load = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setLoading(true); setError("");
+    const params = new URLSearchParams({ year: String(year), month: String(month), page: String(page), limit: "100" });
+    if (search.trim()) params.set("search", search.trim()); if (source) params.set("source", source); if (category) params.set("category", category); if (needsReview) params.set("needsReview", "true");
+    try { const [entries, monthly] = await Promise.all([swaggerPettyCashApi.listEntries(params.toString()), swaggerPettyCashApi.monthSummary(year, month)]); if (version !== requestVersion.current) return; setLedger(normalizeLedger(entries)); setSummary(monthly); } catch (err) { if (version !== requestVersion.current) return; setError(errorText(err)); setLedger({ data: [], meta: {} }); setSummary(null); } finally { if (version === requestVersion.current) setLoading(false); }
+  }, [year, month, page, search, source, category, needsReview]);
+  useEffect(() => { const timer = setTimeout(load, 250); return () => clearTimeout(timer); }, [load]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRows.length / ROWS_PER_PAGE));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = filteredRows.slice(
-    (currentPage - 1) * ROWS_PER_PAGE,
-    currentPage * ROWS_PER_PAGE
+  async function saveManual(payload) { await swaggerPettyCashApi.createEntry(payload); showToast("Manual petty-cash entry saved."); setPage(1); await load(); }
+  async function confirmScan(uploadToken, payload) { await swaggerPettyCashApi.confirmScan(uploadToken, payload); showToast("Scanned receipt confirmed and added to the ledger."); setPage(1); await load(); }
+  async function scanAutoCreated() { showToast("Receipt was already created by the backend."); setPage(1); await load(); }
+  async function openMonthlyLedger(event) { event.preventDefault(); const amount = opening.amount === "" ? undefined : Number(opening.amount); if (year > currentYear || (year === currentYear && month > currentMonth)) { showToast("Future petty-cash months cannot be opened.", "error"); return; } if (amount !== undefined && (!Number.isFinite(amount) || amount <= 0)) { showToast("Enter a monthly amount greater than zero.", "error"); return; } setOpeningBusy(true); try { const result = await swaggerPettyCashApi.openMonth({ year, month, ...(amount === undefined ? {} : { amount }), ...(opening.note.trim() ? { note: opening.note.trim() } : {}) }); setSummary(result); setOpening({ amount: "", note: "" }); setOpeningOpen(false); showToast("Monthly petty-cash ledger opened."); await load(); } catch (err) { showToast(errorText(err), "error"); } finally { setOpeningBusy(false); } }
+  async function addAdjustment(event) { event.preventDefault(); const amount = Number(adjustment.amount); if (!summary || summary.isClosed) { showToast("This petty-cash ledger is not open for adjustments.", "error"); return; } if (!Number.isFinite(amount) || amount <= 0 || !adjustment.reason.trim()) { showToast("Enter a positive amount and a reason.", "error"); return; } setAdjusting(true); try { const updated = await swaggerPettyCashApi.adjustment(year, month, { type: adjustment.type, amount, reason: adjustment.reason.trim() }); setSummary(updated); setAdjustment({ type: "TOP_UP", amount: "", reason: "" }); setAdjustmentOpen(false); showToast("Petty-cash balance adjustment saved."); await load(); } catch (err) { showToast(errorText(err), "error"); } finally { setAdjusting(false); } }
+  async function deleteEntry(row) { if (!window.confirm("Delete this petty-cash entry? This cannot be undone.")) return; try { await swaggerPettyCashApi.deleteEntry(row.id); showToast("Entry deleted."); await load(); } catch (err) { showToast(errorText(err), "error"); } }
+  async function approve(row) { try { await swaggerPettyCashApi.approveEntry(row.id); showToast("Entry approved."); await load(); } catch (err) { showToast(errorText(err), "error"); } }
+  async function viewReceipt(row) { try { const file = await swaggerPettyCashApi.downloadReceipt(row.id); const url = URL.createObjectURL(file.blob); setPreview({ row, url }); } catch (err) { showToast(errorText(err), "error"); } }
+  function exportCsv() { const headers = ["Date", "Source", "Staff", "Category", "Supplier", "Description", "Payment Method", "Amount", "Running Balance", "Needs Review"]; const lines = [headers, ...ledger.data.map((row) => [row.entryDate, row.source, row.staff?.name || row.createdBy?.name || "Admin", row.category, row.supplier || "", row.description, row.paymentMethod, row.amount, row.runningBalance, row.needsReview ? "YES" : "NO"])].map((line) => line.map((value) => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")); const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" }); downloadBlob({ blob }, `petty-cash-${year}-${String(month).padStart(2, "0")}.csv`); }
+  const total = ledger.meta?.total ?? ledger.data.length;
+  const rows = useMemo(() => ledger.data, [ledger.data]);
+  // Suppliers seen so far in this ledger view, offered back as autocomplete
+  // suggestions in the New Entry drawer instead of retyping every time.
+  const knownSuppliers = useMemo(
+    () => [...new Set(ledger.data.map((row) => row.supplier).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [ledger.data]
   );
 
-  function handleExport() {
-    downloadCsv(
-      "petty-cash-ledger.csv",
-      [
-        { key: "date", label: "Date" },
-        { key: "person", label: "Staff" },
-        { key: "category", label: "Category" },
-        { key: "supplier", label: "Supplier" },
-        { key: "description", label: "Description" },
-        { key: "amount", label: "Amount" },
-      ],
-      filteredRows
-    );
-    showToast(`Exported ${filteredRows.length} ledger entries.`);
-  }
-
-  function handleSaveEntry(form) {
-    const today = new Date();
-    const newRow = {
-      id: Date.now(),
-      date: String(today.getDate()).padStart(2, "0"),
-      month: today.toLocaleString("en-US", { month: "short" }),
-      year: String(today.getFullYear()),
-      person: form.assignee || "You",
-      role: "Admin",
-      initials: "AD",
-      category:
-        form.category.charAt(0).toUpperCase() + form.category.slice(1) ||
-        "Other",
-      supplier: form.vendor || "—",
-      description: form.description || "Manual ledger entry",
-      amount: `$${Number(form.amount).toFixed(2)}`,
-      receipt: false,
-    };
-    setRows((prev) => [newRow, ...prev]);
-    setPage(1);
-  }
-
-  function handleDeleteRow(id) {
-    setRows((prev) => prev.filter((r) => r.id !== id));
-    showToast("Entry deleted.");
-  }
-
-  return (
-    <>
-      <TopBar
-        breadcrumb={["Admin", "Petty Cash"]}
-        tabs={topTabs}
-        actions={
-          <>
-            <button
-              onClick={handleExport}
-              className="hidden sm:block border border-outline-variant text-on-surface px-4 py-2 rounded-lg font-label-md text-label-md uppercase hover:bg-surface-container-highest/50 transition-all"
-            >
-              Export
-            </button>
-            <button
-              onClick={() => setDrawerOpen(true)}
-              className="bg-primary-container text-on-primary px-4 py-2 rounded-lg font-label-md text-label-md uppercase hover:bg-primary transition-all shadow-sm"
-            >
-              New Entry
-            </button>
-          </>
-        }
-      />
-
-      <main className="flex-1 overflow-y-auto p-margin-page bg-background">
-        <div className="max-w-container-max mx-auto space-y-stack-lg">
-          {/* Page Header */}
-          <div>
-            <h2 className="font-display-lg text-display-lg text-on-surface">
-              Unified Petty Cash Ledger
-            </h2>
-            <p className="font-body-md text-body-md text-secondary mt-1">
-              Real-time oversight of administrative and operational cash
-              flow.
-            </p>
-          </div>
-
-          {/* KPI Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter">
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
-              <div className="flex justify-between items-start mb-4">
-                <span className="font-label-md text-label-md uppercase text-secondary">
-                  Monthly Allocation
-                </span>
-                <div className="p-2 bg-surface-container-low rounded-lg">
-                  <span className="material-symbols-outlined text-tertiary">
-                    account_balance_wallet
-                  </span>
-                </div>
-              </div>
-              <div className="font-headline-md text-headline-md text-on-surface">
-                $5,000.00
-              </div>
-              <div className="mt-4 h-12 w-full bg-surface-container-low rounded-lg relative overflow-hidden flex items-end opacity-50">
-                <div className="w-full h-1 bg-outline-variant" />
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
-              <div className="flex justify-between items-start mb-4">
-                <span className="font-label-md text-label-md uppercase text-secondary">
-                  Total Expenses
-                </span>
-                <div className="p-2 bg-error-container rounded-lg">
-                  <span className="material-symbols-outlined text-error">
-                    trending_down
-                  </span>
-                </div>
-              </div>
-              <div className="font-headline-md text-headline-md text-on-surface">
-                $2,145.50
-              </div>
-              <div className="mt-4 h-12 w-full relative flex items-end pb-2">
-                <svg
-                  className="w-full h-full stroke-primary-container fill-none"
-                  preserveAspectRatio="none"
-                  viewBox="0 0 100 30"
-                >
-                  <path d="M0,25 L20,20 L40,28 L60,15 L80,22 L100,5" strokeWidth="2" />
-                </svg>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow duration-300 border-l-4 border-l-primary">
-              <div className="flex justify-between items-start mb-4">
-                <span className="font-label-md text-label-md uppercase text-secondary">
-                  Remaining Balance
-                </span>
-                <div className="p-2 bg-tertiary-fixed rounded-lg">
-                  <span className="material-symbols-outlined text-on-tertiary-fixed">
-                    savings
-                  </span>
-                </div>
-              </div>
-              <div className="font-headline-md text-headline-md text-on-surface">
-                $2,854.50
-              </div>
-              <div className="mt-4 h-12 w-full relative flex items-end pb-2">
-                <svg
-                  className="w-full h-full stroke-tertiary fill-none"
-                  preserveAspectRatio="none"
-                  viewBox="0 0 100 30"
-                >
-                  <path d="M0,5 L20,10 L40,8 L60,15 L80,12 L100,25" strokeWidth="2" />
-                </svg>
-              </div>
-            </div>
-
-            <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
-              <div className="flex justify-between items-start mb-4">
-                <span className="font-label-md text-label-md uppercase text-secondary">
-                  Total Owed to Staff
-                </span>
-                <div className="p-2 bg-surface-container-high rounded-lg">
-                  <span className="material-symbols-outlined text-on-surface-variant">
-                    receipt_long
-                  </span>
-                </div>
-              </div>
-              <div className="font-headline-md text-headline-md text-on-surface">
-                $340.00
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-[#f1f5ff] text-[#0b1c30] font-label-md text-label-md">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#49596e]" />{" "}
-                  {rows.filter((r) => r.pending).length} Pending
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Ledger */}
-          <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm flex flex-col overflow-hidden">
-            {/* Filters */}
-            <div className="p-4 border-b border-outline-variant bg-surface-bright flex flex-wrap items-center gap-4">
-              <div className="flex-1 min-w-[200px] relative">
-                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-secondary text-[20px]">
-                  search
-                </span>
-                <input
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-variant bg-surface-container-lowest focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 font-body-md text-body-md transition-shadow"
-                  placeholder="Search ledger..."
-                  type="text"
-                />
-              </div>
-              <div className="flex items-center gap-3 flex-wrap">
-                <select
-                  value={sourceFilter}
-                  onChange={(e) => {
-                    setSourceFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface"
-                >
-                  <option value="">All Sources</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Office Boy">Office Boy</option>
-                </select>
-                <select className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface">
-                  <option value="">Date Range (All)</option>
-                  <option value="today">Today</option>
-                  <option value="this_week">This Week</option>
-                  <option value="this_month">This Month</option>
-                </select>
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => {
-                    setCategoryFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-md text-body-md text-on-surface"
-                >
-                  <option value="">Category (All)</option>
-                  <option value="Fuel">Fuel</option>
-                  <option value="Food">Food &amp; Beverage</option>
-                  <option value="Courier">Courier</option>
-                  <option value="Supplies">Office Supplies</option>
-                </select>
-                <button
-                  onClick={() => setShowMoreFilters((s) => !s)}
-                  className={`h-10 px-4 rounded-lg border transition-colors font-label-md text-label-md uppercase flex items-center gap-2 ${
-                    showMoreFilters
-                      ? "border-primary bg-primary-container/10 text-primary"
-                      : "border-outline-variant bg-transparent text-secondary hover:bg-surface-container-low"
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[18px]">
-                    filter_list
-                  </span>
-                  More Filters
-                </button>
-              </div>
-              {showMoreFilters && (
-                <div className="w-full flex flex-wrap items-center gap-3 pt-3 border-t border-outline-variant/60">
-                  <span className="font-label-md text-label-md text-secondary">
-                    Quick filters:
-                  </span>
-                  <button
-                    onClick={() => setCategoryFilter("")}
-                    className="px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs hover:bg-surface-container-highest transition-colors"
-                  >
-                    Clear category
-                  </button>
-                  <button
-                    onClick={() => {
-                      setSearch("");
-                      setSourceFilter("");
-                      setCategoryFilter("");
-                      setPage(1);
-                      showToast("Filters reset.");
-                    }}
-                    className="px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant text-xs hover:bg-surface-container-highest transition-colors"
-                  >
-                    Reset all
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-surface border-b border-outline-variant">
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium whitespace-nowrap">
-                      Date
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium">
-                      Source / Staff
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium">
-                      Category
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium">
-                      Supplier
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium w-1/3">
-                      Description
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium text-right">
-                      Amount
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium text-center">
-                      Receipt
-                    </th>
-                    <th className="py-3 px-4 font-label-md text-label-md uppercase text-secondary font-medium text-right">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-outline-variant">
-                  {pageRows.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="py-10 text-center text-secondary font-body-md text-body-md">
-                        No entries match your filters.
-                      </td>
-                    </tr>
-                  )}
-                  {pageRows.map((row) => (
-                    <tr
-                      key={row.id}
-                      className={`hover:bg-surface-container-lowest/50 group transition-colors ${
-                        row.pending ? "bg-[#fef2f2]/30" : ""
-                      }`}
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-body-md text-body-md text-on-surface">
-                          {row.date}
-                        </div>
-                        <div className="font-body-md text-body-md text-on-surface">
-                          {row.month}
-                        </div>
-                        <div className="font-label-md text-label-md text-secondary">
-                          {row.year}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold uppercase shrink-0">
-                            {row.initials}
-                          </span>
-                          <div>
-                            <div className="font-body-md text-body-md text-on-surface">
-                              {row.person}
-                            </div>
-                            <div className="font-label-md text-label-md text-secondary">
-                              {row.role}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-high text-on-surface-variant font-label-md text-label-md whitespace-nowrap">
-                          <span className="material-symbols-outlined text-[14px]">
-                            {CATEGORY_ICONS[row.category] || "receipt_long"}
-                          </span>{" "}
-                          {row.category}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-on-surface font-medium whitespace-nowrap">
-                        {row.supplier}
-                      </td>
-                      <td className="py-3 px-4 text-on-surface">
-                        {row.description}
-                        {row.note && (
-                          <span className="text-secondary text-sm block">
-                            {row.note}
-                          </span>
-                        )}
-                        {row.tag && (
-                          <span className="inline-flex items-center gap-1 ml-2 px-1.5 py-0.5 rounded bg-surface-container-low text-secondary text-xs">
-                            <span className="w-1.5 h-1.5 rounded-full bg-secondary" />{" "}
-                            {row.tag}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono-sm text-mono-sm text-on-surface font-medium whitespace-nowrap">
-                        {row.amount}
-                      </td>
-                      <td className="py-3 px-4 text-center">
-                        {row.receipt ? (
-                          <button
-                            onClick={() => setPreviewRow(row)}
-                            className="text-primary hover:bg-primary-container/10 p-1.5 rounded transition-colors"
-                            title="View Receipt"
-                          >
-                            <span className="material-symbols-outlined text-[20px]">
-                              receipt
-                            </span>
-                          </button>
-                        ) : (
-                          <span className="text-secondary/50 material-symbols-outlined text-[20px] cursor-not-allowed">
-                            receipt_long
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <Dropdown
-                          width="w-40"
-                          trigger={
-                            <button className="text-secondary hover:text-on-surface p-1 rounded transition-colors">
-                              <span className="material-symbols-outlined text-[20px]">
-                                more_vert
-                              </span>
-                            </button>
-                          }
-                        >
-                          <div className="p-1">
-                            <button
-                              onClick={() => showToast(`Editing entry for ${row.supplier}...`)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md text-sm transition-colors"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">
-                                edit
-                              </span>
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => handleDeleteRow(row.id)}
-                              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-error-container text-error font-body-md text-body-md text-sm transition-colors"
-                            >
-                              <span className="material-symbols-outlined text-[16px]">
-                                delete
-                              </span>
-                              Delete
-                            </button>
-                          </div>
-                        </Dropdown>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            <div className="p-4 border-t border-outline-variant bg-surface flex items-center justify-between">
-              <div className="font-body-md text-body-md text-secondary">
-                Showing {pageRows.length === 0 ? 0 : (currentPage - 1) * ROWS_PER_PAGE + 1}
-                {" "}to {(currentPage - 1) * ROWS_PER_PAGE + pageRows.length} of{" "}
-                {filteredRows.length} entries
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="material-symbols-outlined">
-                    chevron_left
-                  </span>
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPage(p)}
-                    className={`w-8 h-8 rounded font-label-md text-label-md flex items-center justify-center transition-colors ${
-                      p === currentPage
-                        ? "bg-primary-container text-on-primary"
-                        : "text-secondary hover:bg-surface-container-high"
-                    }`}
-                  >
-                    {p}
-                  </button>
-                ))}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span className="material-symbols-outlined">
-                    chevron_right
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      <NewLedgerEntryDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onSave={handleSaveEntry}
-      />
-
-      <Modal
-        open={!!previewRow}
-        onClose={() => setPreviewRow(null)}
-        title="Receipt Preview"
-        subtitle={previewRow?.supplier}
-        footer={
-          <button
-            onClick={() => setPreviewRow(null)}
-            className="flex-1 h-10 rounded-lg font-label-md text-label-md text-on-primary bg-primary-container hover:bg-primary transition-colors"
-          >
-            Close
-          </button>
-        }
-      >
-        {previewRow && (
-          <div className="flex flex-col items-center gap-4 py-6 bg-surface-container-low rounded-lg border border-dashed border-outline-variant">
-            <span className="material-symbols-outlined text-6xl text-secondary">
-              receipt_long
-            </span>
-            <div className="text-center">
-              <p className="font-body-md text-body-md text-on-surface font-medium">
-                {previewRow.supplier}
-              </p>
-              <p className="font-label-md text-label-md text-secondary">
-                {previewRow.date} {previewRow.month} {previewRow.year} •{" "}
-                {previewRow.amount}
-              </p>
-              <p className="font-label-md text-label-md text-secondary mt-2 max-w-xs">
-                {previewRow.description}
-              </p>
-            </div>
-          </div>
-        )}
-      </Modal>
-    </>
-  );
+  return <><TopBar breadcrumb={["Admin", "Petty Cash"]} actions={<><button onClick={exportCsv} disabled={!rows.length} className="hidden sm:block border border-outline-variant px-4 py-2 rounded-lg font-label-md text-label-md disabled:opacity-50">Export</button><button onClick={() => setDrawerOpen(true)} disabled={!summary || summary.isClosed} title={!summary ? "Open the selected petty-cash month first" : summary.isClosed ? "This petty-cash month is closed" : "New entry"} className="bg-primary-container text-on-primary px-4 py-2 rounded-lg font-label-md text-label-md shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">New Entry</button></>} />
+    <main className="flex-1 overflow-y-auto p-margin-page bg-background"><div className="max-w-container-max mx-auto space-y-stack-lg"><div className="flex flex-wrap items-end justify-between gap-4"><div><h2 className="font-display-lg text-display-lg text-on-surface">Unified Petty Cash Ledger</h2><p className="font-body-md text-body-md text-secondary mt-1">Live administrative and operational cash flow from the backend ledger.</p></div><div className="flex gap-2"><select value={month} onChange={(e) => { setMonth(Number(e.target.value)); setPage(1); }} className="h-10 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest">{Array.from({ length: year < currentYear ? 12 : currentMonth }, (_, i) => <option key={i + 1} value={i + 1}>{new Date(2024, i, 1).toLocaleString("en-US", { month: "long" })}</option>)}</select><input min="2000" max={currentYear} className="h-10 w-24 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest" type="number" value={year} onChange={(e) => { const next = Math.min(currentYear, Math.max(2000, Number(e.target.value) || currentYear)); setYear(next); if (next === currentYear && month > currentMonth) setMonth(currentMonth); setPage(1); }} /></div></div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter"><div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm"><p className="font-label-md text-label-md text-secondary">Monthly Allocation</p><p className="font-headline-md text-headline-md mt-4 text-on-surface">{summary ? money(summary.openingBalance) : "—"}</p><p className="text-xs text-secondary mt-2">{summary?.openingBalanceSource?.replaceAll("_", " ") || "No open ledger"}</p>{!summary && <button onClick={() => setOpeningOpen(true)} className="mt-3 text-xs font-semibold text-primary">Set monthly petty cash</button>}</div><div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm"><p className="font-label-md text-label-md text-secondary">Total Expenses</p><p className="font-headline-md text-headline-md mt-4 text-on-surface">{summary ? money(summary.totalExpenses) : "—"}</p><p className="text-xs text-secondary mt-2">{summary ? `${summary.totalEntries} live entries` : "No summary available"}</p></div><div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm border-l-4 border-l-primary"><p className="font-label-md text-label-md text-secondary">Remaining Balance</p><p className="font-headline-md text-headline-md mt-4 text-on-surface">{summary ? money(summary.remainingBalance) : "—"}</p><button onClick={() => setAdjustmentOpen(true)} disabled={!summary || summary.isClosed} className="mt-3 text-xs font-semibold text-primary disabled:opacity-40">Add cash / adjustment</button></div></div>
+      {error && <div className="rounded-lg bg-error-container text-on-error-container px-4 py-3 flex items-center justify-between"><span>{error}</span><button onClick={load} className="font-semibold underline">Retry</button></div>}
+      <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm overflow-hidden"><div className="p-4 border-b border-outline-variant bg-surface-bright flex flex-wrap items-center gap-3"><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search description or supplier" className="flex-1 min-w-[220px] h-10 px-3 rounded-lg border border-outline-variant" /><select value={source} onChange={(e) => { setSource(e.target.value); setPage(1); }} className="h-10 px-3 rounded-lg border border-outline-variant"><option value="">All sources</option><option value="TASK">Task</option><option value="MANUAL">Manual</option></select><select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="h-10 px-3 rounded-lg border border-outline-variant"><option value="">All categories</option>{CATEGORIES.map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}</select><label className="flex items-center gap-2 text-sm text-secondary"><input type="checkbox" checked={needsReview} onChange={(e) => { setNeedsReview(e.target.checked); setPage(1); }} />Needs review</label></div><div className="overflow-x-auto"><table className="w-full text-left table-fixed"><colgroup><col className="w-[9%]" /><col className="w-[12%]" /><col className="w-[13%]" /><col className="w-[12%]" /><col className="w-[19%]" /><col className="w-[12%]" /><col className="w-[13%]" /><col className="w-[10%]" /></colgroup><thead><tr className="bg-surface border-b border-outline-variant">{["Date", "Staff", "Category", "Supplier", "Description", "Amount", "Status", "Action"].map((head) => <th key={head} className="py-3 px-4 font-label-md text-label-md text-secondary whitespace-nowrap">{head}</th>)}</tr></thead><tbody className="divide-y divide-outline-variant">{loading ? <tr><td colSpan="8" className="py-12 text-center text-secondary">Loading live ledger…</td></tr> : !rows.length ? <tr><td colSpan="8" className="py-12 text-center text-secondary">{error ? "Ledger unavailable." : "No backend entries match this period or filter."}</td></tr> : rows.map((row) => { const staff = row.staff?.name || row.createdBy?.name || "Admin"; const scanned = Boolean(row.receipt); const { dayMonth, year } = dateParts(row.entryDate); return <tr key={row.id} className={row.needsReview ? "bg-tertiary-fixed/15" : "hover:bg-surface-container-low"}><td className="py-4 px-4 align-top"><div className="text-sm text-on-surface">{dayMonth}</div><div className="text-xs text-secondary/70">{year}</div></td><td className="py-4 px-4 text-sm font-medium align-top break-words">{staff}</td><td className="py-4 px-4 align-top"><span className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full text-xs font-semibold ${categoryStyleFor[row.category] || "bg-surface-container-high text-secondary"}`}><span className="material-symbols-outlined text-[15px]">{iconFor[row.category] || "receipt_long"}</span>{row.category ? titleCase(row.category) : "—"}</span></td><td className="py-4 px-4 text-sm align-top break-words">{row.supplier || "—"}</td><td className="py-4 px-4 text-sm align-top break-words">{row.description || "—"}{row.reviewNote && <div className="text-xs text-error mt-1">{row.reviewNote}</div>}</td><td className="py-4 px-4 text-right font-mono-sm whitespace-nowrap align-top">{money(row.amount)}<div className="text-[11px] text-secondary">Bal. {money(row.runningBalance)}</div></td><td className="py-4 px-4 align-top"><div className="flex flex-col items-start gap-1.5">{row.needsReview && <span className="inline-flex items-center gap-1 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed whitespace-nowrap"><span className="material-symbols-outlined text-[14px]">flag</span>Needs Review</span>}{scanned ? <span className="inline-flex items-center gap-1 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-semibold bg-primary-container/15 text-primary whitespace-nowrap"><span className="material-symbols-outlined text-[14px]">document_scanner</span>Scanned</span> : <span className="inline-flex items-center gap-1 pl-1.5 pr-2.5 py-1 rounded-full text-xs font-semibold bg-surface-container-high text-on-surface-variant whitespace-nowrap"><span className="material-symbols-outlined text-[14px]">edit_note</span>Manual</span>}</div></td><td className="py-4 px-4 text-right align-top"><div className="flex items-center justify-end gap-1">{scanned && <button onClick={() => viewReceipt(row)} title="View receipt" className="p-2 rounded-full text-secondary hover:bg-primary-container/15 hover:text-primary transition-colors"><span className="material-symbols-outlined text-[18px]">receipt</span></button>}{row.needsReview && <button onClick={() => approve(row)} className="text-xs font-semibold text-primary bg-primary-container/15 hover:bg-primary-container/25 px-3 py-1.5 rounded-full transition-colors">Approve</button>}<button onClick={() => deleteEntry(row)} title="Delete entry" className="p-2 rounded-full text-secondary hover:bg-error-container hover:text-error transition-colors"><span className="material-symbols-outlined text-[18px]">delete</span></button></div></td></tr>; })}</tbody></table></div><div className="p-4 border-t border-outline-variant flex items-center justify-between text-sm text-secondary"><span>Showing {rows.length} of {total} backend entries</span><div className="flex gap-2"><button disabled={page <= 1} onClick={() => setPage((value) => value - 1)} className="px-3 py-1 rounded border border-outline-variant disabled:opacity-40">Previous</button><button disabled={rows.length < 100} onClick={() => setPage((value) => value + 1)} className="px-3 py-1 rounded border border-outline-variant disabled:opacity-40">Next</button></div></div></div>
+    </div></main>
+    <NewLedgerEntryDrawer defaultEntryDate={`${year}-${String(month).padStart(2, "0")}-01`} selectedYear={year} selectedMonth={month} maxEntryDate={todayIso} open={drawerOpen} onClose={() => setDrawerOpen(false)} onSave={saveManual} onScanExtract={swaggerPettyCashApi.extractReceipt} onScanConfirm={confirmScan} onScanAutoCreated={scanAutoCreated} suppliers={knownSuppliers} />
+    <Modal open={openingOpen} onClose={() => setOpeningOpen(false)} title="Set monthly petty cash" subtitle={`${year}-${String(month).padStart(2, "0")}`} footer={<><button onClick={() => setOpeningOpen(false)} className="flex-1 h-10 rounded-lg border border-outline-variant">Cancel</button><button form="opening-form" disabled={openingBusy} className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary disabled:opacity-50">{openingBusy ? "Saving…" : "Open month"}</button></>}><form id="opening-form" onSubmit={openMonthlyLedger} className="space-y-4"><p className="text-sm text-secondary">Enter the monthly petty-cash allocation. Leave amount empty only when the backend should carry forward the previous month's remaining balance.</p><div><label className="text-sm font-medium">Monthly amount (PKR)</label><input type="number" min="0" step="0.01" className="w-full h-10 px-3 mt-1 rounded-lg border border-outline-variant" value={opening.amount} onChange={(e) => setOpening({ ...opening, amount: e.target.value })} placeholder="Optional carry-forward" /></div><div><label className="text-sm font-medium">Note</label><textarea maxLength="500" className="w-full p-3 mt-1 rounded-lg border border-outline-variant" value={opening.note} onChange={(e) => setOpening({ ...opening, note: e.target.value })} /></div></form></Modal>\n    <Modal open={adjustmentOpen} onClose={() => setAdjustmentOpen(false)} title="Adjust petty cash" subtitle={`${year}-${String(month).padStart(2, "0")}`} footer={<><button onClick={() => setAdjustmentOpen(false)} className="flex-1 h-10 rounded-lg border border-outline-variant">Cancel</button><button form="adjustment-form" disabled={adjusting} className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary disabled:opacity-50">{adjusting ? "Saving…" : "Save adjustment"}</button></>}><form id="adjustment-form" onSubmit={addAdjustment} className="space-y-4"><div><label className="text-sm font-medium">Type</label><select className="w-full h-10 px-3 mt-1 rounded-lg border border-outline-variant" value={adjustment.type} onChange={(e) => setAdjustment({ ...adjustment, type: e.target.value })}><option value="TOP_UP">Top up</option><option value="CORRECTION">Correction</option></select></div><div><label className="text-sm font-medium">Amount</label><input required type="number" min="0.01" step="0.01" className="w-full h-10 px-3 mt-1 rounded-lg border border-outline-variant" value={adjustment.amount} onChange={(e) => setAdjustment({ ...adjustment, amount: e.target.value })} /></div><div><label className="text-sm font-medium">Reason</label><textarea required className="w-full p-3 mt-1 rounded-lg border border-outline-variant" value={adjustment.reason} onChange={(e) => setAdjustment({ ...adjustment, reason: e.target.value })} /></div></form></Modal>
+    <Modal open={!!preview} onClose={() => { if (preview) URL.revokeObjectURL(preview.url); setPreview(null); }} title="Receipt preview" subtitle={preview?.row?.supplier || "Receipt"} footer={<button onClick={() => { if (preview) URL.revokeObjectURL(preview.url); setPreview(null); }} className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary">Close</button>}>{preview && <div className="max-h-[65vh] overflow-auto flex justify-center bg-surface-container-low rounded-lg p-3">{preview.url.endsWith(".pdf") ? <a href={preview.url} target="_blank" rel="noreferrer" className="text-primary underline">Open receipt PDF</a> : <img src={preview.url} alt="Receipt" className="max-w-full object-contain" />}</div>}</Modal>
+  </>;
 }

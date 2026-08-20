@@ -39,3 +39,16 @@ body {
     transform: translateY(0);
   }
 }
+
+/* Chrome/Edge tint autofilled inputs with a blue/yellow background and keep
+   doing it even after the value is cleared via JS — this forces every input
+   back to its normal app background regardless of autofill state. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-text-fill-color: inherit;
+  caret-color: inherit;
+  transition: background-color 9999s ease-in-out 0s;
+  box-shadow: 0 0 0px 1000px transparent inset;
+}

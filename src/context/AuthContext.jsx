@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { apiFetch, clearTokens, getAccessToken, hasSession, setTokens } from "../services/apiClient.js";
 
 const AuthContext = createContext(null);
 const STORAGE_KEY = "officeos_auth_user";
 
+// Deterministic placeholder avatar so the top bar/avatar menu always has
+// something to show — the real API doesn't return a photo URL.
+const DEFAULT_AVATAR =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuCXZGzP56-yuPEmh3Hu_2lYSJdjt1Fib6BGG4TvYFMbBpfvtY2K23wY6wlBbMhg5EsTlfxCas0_Cv5KDY8TsiPW1xgJTxk4vpE1Jo_zBqvidlK_tkYjxo1EZ_2VN-nRc-1q8WsbtdecBwIVDw1S66O8dBhH0IFhV1325H8P0NVt-KqSheJz__gc_H8gGSmzaICvv4u0w6_OtCLFq1-OUf9pC5V6n1ung3Gk1Xf9UvPZzPmzHzkKvK9d";
+
 export function AuthProvider({ children }) {
+  // If a token survived a page refresh, trust it optimistically — a
+  // request that 401s later will bounce the user back to /login anyway
+  // (see apiFetch's AUTH_EXPIRED handling).
   const [user, setUser] = useState(() => {
+    if (!hasSession()) return null;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : null;
@@ -21,20 +31,47 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const login = (email) => {
-    setUser({
-      name: "Enterprise Admin",
-      email,
-      avatar:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuCXZGzP56-yuPEmh3Hu_2lYSJdjt1Fib6BGG4TvYFMbBpfvtY2K23wY6wlBbMhg5EsTlfxCas0_Cv5KDY8TsiPW1xgJTxk4vpE1Jo_zBqvidlK_tkYjxo1EZ_2VN-nRc-1q8WsbtdecBwIVDw1S66O8dBhH0IFhV1325H8P0NVt-KqSheJz__gc_H8gGSmzaICvv4u0w6_OtCLFq1-OUf9pC5V6n1ung3Gk1Xf9UvPZzPmzHzkKvK9d",
+  // Real login against POST /api/v1/auth/login. Throws on bad credentials
+  // (401) so the Login page can show the server's error message.
+  async function login(email, password) {
+    const data = await apiFetch("/auth/login", {
+      method: "POST",
+      body: { email, password },
     });
-  };
+    setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
+    const account = {
+      ...data.user,
+      avatar: DEFAULT_AVATAR,
+    };
+    setUser(account);
+    return account;
+  }
 
-  const logout = () => setUser(null);
+  async function logout() {
+    try {
+      // Best-effort — revoke the refresh token server-side. Fine if it
+      // fails (token already expired, network hiccup, etc.).
+      await apiFetch("/auth/logout", { method: "POST", body: { refreshToken: localStorage.getItem("officeos_refresh_token") } });
+    } catch {
+      // ignore
+    }
+    clearTokens();
+    setUser(null);
+  }
+
+  // Called by apiFetch (via a window event) when a refresh attempt fails,
+  // so any screen mid-request gets redirected instead of silently 401ing.
+  useEffect(() => {
+    function handleAuthExpired() {
+      setUser(null);
+    }
+    window.addEventListener("officeos:auth-expired", handleAuthExpired);
+    return () => window.removeEventListener("officeos:auth-expired", handleAuthExpired);
+  }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, isAuthenticated: !!user, login, logout }}
+      value={{ user, isAuthenticated: !!user && !!getAccessToken(), login, logout }}
     >
       {children}
     </AuthContext.Provider>

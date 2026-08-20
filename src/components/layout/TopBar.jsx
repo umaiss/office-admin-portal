@@ -4,30 +4,12 @@ import Dropdown from "../common/Dropdown.jsx";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 
-const notifications = [
-  {
-    icon: "payments",
-    text: "Bilal Khan submitted a new fuel expense of Rs. 4,200.",
-    time: "5 min ago",
-  },
-  {
-    icon: "task_alt",
-    text: "Ahmed Ali completed \"Deliver documents to Floor 3\".",
-    time: "1 hour ago",
-  },
-  {
-    icon: "account_balance_wallet",
-    text: "Petty cash balance dropped below Rs. 90,000.",
-    time: "3 hours ago",
-  },
-];
-
 /**
  * Generic top bar shared by every page.
  *
  * Props:
  * - breadcrumb: array of strings, e.g. ["Admin", "Office Boys"] (last item = current page)
- * - tabs: optional array of { label, to, end, current } rendered as an uppercase underline tab strip
+ * - tabs: optional array of { label, to, end, current } rendered as an underline tab strip
  * - actions: optional ReactNode rendered before the notification/help/avatar icons
  *            (e.g. Export / New Entry buttons)
  */
@@ -43,7 +25,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
   }
 
   return (
-    <header className="flex flex-wrap justify-between items-center gap-x-6 gap-y-2 px-margin-page w-full min-h-header-height py-2 sticky top-0 z-40 border-b border-outline-variant shadow-sm bg-surface/80 backdrop-blur-md">
+    <header className="flex flex-wrap justify-between items-center gap-x-6 gap-y-2 px-margin-page w-full min-h-header-height py-2 sticky top-0 z-40 border-b border-outline-variant bg-surface/95 backdrop-blur-md">
       {/* Left: breadcrumb + tabs */}
       <div className="flex items-center gap-6 flex-wrap min-w-0">
         <div className="flex items-center gap-2 text-secondary font-body-md text-body-md whitespace-nowrap">
@@ -76,7 +58,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
               tab.current ? (
                 <span
                   key={tab.label}
-                  className="h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md uppercase font-semibold"
+                  className="h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md font-semibold"
                 >
                   {tab.label}
                 </span>
@@ -87,8 +69,8 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
                   end={tab.end}
                   className={({ isActive }) =>
                     isActive
-                      ? "h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md uppercase font-semibold transition-colors"
-                      : "h-full flex items-center py-4 border-b-2 border-transparent text-secondary hover:text-on-surface font-label-md text-label-md uppercase transition-colors"
+                      ? "h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md font-semibold transition-colors"
+                      : "h-full flex items-center py-4 border-b-2 border-transparent text-secondary hover:text-on-surface font-label-md text-label-md transition-colors"
                   }
                 >
                   {tab.label}
@@ -110,32 +92,20 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
                 <span className="material-symbols-outlined">
                   notifications
                 </span>
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary border border-surface" />
               </button>
             }
           >
             <div className="p-4 border-b border-outline-variant font-label-md text-label-md font-semibold text-on-surface">
               Notifications
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-outline-variant">
-              {notifications.map((n, i) => (
-                <div
-                  key={i}
-                  className="flex gap-3 p-4 hover:bg-surface-container-low transition-colors cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-primary text-[20px] shrink-0">
-                    {n.icon}
-                  </span>
-                  <div>
-                    <p className="font-body-md text-body-md text-on-surface leading-snug">
-                      {n.text}
-                    </p>
-                    <p className="font-label-md text-label-md text-secondary mt-1">
-                      {n.time}
-                    </p>
-                  </div>
+            <div className="p-4">
+              <div className="flex items-start gap-3 rounded-lg bg-surface-container-low p-3">
+                <span className="material-symbols-outlined text-secondary text-[20px]">notifications_off</span>
+                <div>
+                  <p className="font-body-md text-body-md text-on-surface leading-snug">No notification feed is available.</p>
+                  <p className="font-label-md text-label-md text-secondary mt-1">The backend Swagger contract does not currently expose notification or read-state endpoints.</p>
                 </div>
-              ))}
+              </div>
             </div>
           </Dropdown>
 
@@ -151,17 +121,19 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
             width="w-64"
           >
             <div className="p-2">
-              <button
-                onClick={() => showToast("Opening documentation...")}
+              <a
+                href="http://13.60.233.201/api/docs"
+                target="_blank"
+                rel="noreferrer"
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px] text-secondary">
                   menu_book
                 </span>
-                Documentation
-              </button>
+                Swagger API documentation
+              </a>
               <button
-                onClick={() => showToast("Opening keyboard shortcuts...")}
+                onClick={() => window.dispatchEvent(new CustomEvent("officeos:shortcuts"))}
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md transition-colors"
               >
                 <span className="material-symbols-outlined text-[18px] text-secondary">
@@ -169,15 +141,13 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
                 </span>
                 Keyboard shortcuts
               </button>
-              <button
-                onClick={() => showToast("Support request sent — we'll be in touch shortly.")}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md transition-colors"
-              >
+              <div className="w-full flex items-center gap-3 px-3 py-2.5 text-secondary font-body-md text-body-md">
+
                 <span className="material-symbols-outlined text-[18px] text-secondary">
                   support_agent
                 </span>
-                Contact support
-              </button>
+                Support endpoint unavailable
+              </div>
             </div>
           </Dropdown>
         </div>

@@ -12,11 +12,11 @@ import Dashboard from "./pages/Dashboard.jsx";
 import PettyCash from "./pages/PettyCash.jsx";
 import Settings from "./pages/Settings.jsx";
 
-import OfficeBoysLayout from "./pages/office-boys/OfficeBoysLayout.jsx";
-import Management from "./pages/office-boys/Management.jsx";
-import TravelAnalytics from "./pages/office-boys/TravelAnalytics.jsx";
-import TaskActivity from "./pages/office-boys/TaskActivity.jsx";
-import StaffDetail from "./pages/office-boys/StaffDetail.jsx";
+import OfficeBoysWorkspace from "./pages/office-boys/OfficeBoysWorkspace.jsx";
+
+import EmployeesLayout from "./pages/employees/EmployeesLayout.jsx";
+import EmployeesManagement from "./pages/employees/Management.jsx";
+import TopPerformers from "./pages/employees/TopPerformers.jsx";
 
 import ReportsLayout from "./pages/reports/ReportsLayout.jsx";
 import MonthlyExpense from "./pages/reports/MonthlyExpense.jsx";
@@ -36,12 +36,13 @@ export default function App() {
               <Route element={<AppLayout />}>
                 <Route path="/" element={<Dashboard />} />
 
-                <Route path="/office-boys" element={<OfficeBoysLayout />}>
-                  <Route index element={<Management />} />
-                  <Route path="travel-analytics" element={<TravelAnalytics />} />
-                  <Route path="task-activity" element={<TaskActivity />} />
+                <Route path="/office-boys" element={<OfficeBoysWorkspace />} />
+                <Route path="/office-boys/staff/:staffId" element={<OfficeBoysWorkspace />} />
+
+                <Route path="/employees" element={<EmployeesLayout />}>
+                  <Route index element={<TopPerformers />} />
+                  <Route path="management" element={<EmployeesManagement />} />
                 </Route>
-                <Route path="/office-boys/staff/:staffId" element={<StaffDetail />} />
 
                 <Route path="/petty-cash" element={<PettyCash />} />
 
