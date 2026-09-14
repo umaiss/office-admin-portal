@@ -109,7 +109,7 @@ export default function AnalyticsTrackingTable({ view, onViewChange, rows, loadi
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1 rounded-md text-secondary hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined">chevron_left</span>
           </button>
@@ -129,7 +129,7 @@ export default function AnalyticsTrackingTable({ view, onViewChange, rows, loadi
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="p-1 rounded-md text-secondary hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined">chevron_right</span>
           </button>

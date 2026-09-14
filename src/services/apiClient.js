@@ -2,7 +2,7 @@
  * Thin fetch wrapper for the real OB Track API.
  *
  * - In dev, requests go to the relative `/api/v1` path, which vite.config.js
- *   proxies to http://13.60.233.201 server-side — the browser never talks
+ *   proxies to http://13.205.21.213 server-side — the browser never talks
  *   to the real host directly, so the API's missing CORS headers don't
  *   matter. A production build (no Vite dev server in front of it) talks
  *   to the real host directly and DOES need the backend to send CORS
@@ -18,7 +18,7 @@
  *   accepted for now, but worth revisiting before shipping externally.
  */
 
-export const API_BASE_URL = import.meta.env.DEV ? "/api/v1" : "http://13.60.233.201/api/v1";
+export const API_BASE_URL = import.meta.env.DEV ? "/api/v1" : "http://13.205.21.213/api/v1";
 
 const ACCESS_TOKEN_KEY = "officeos_access_token";
 const REFRESH_TOKEN_KEY = "officeos_refresh_token";

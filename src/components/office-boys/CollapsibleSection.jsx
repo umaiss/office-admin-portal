@@ -12,7 +12,7 @@ export default function CollapsibleSection({ icon, title, subtitle, defaultOpen 
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-container-low transition-colors text-left"
+        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-surface-container-low transition-colors duration-150 text-left"
       >
         <div className="flex items-center gap-3 min-w-0">
           <span className="material-symbols-outlined text-primary text-[20px] shrink-0">{icon}</span>

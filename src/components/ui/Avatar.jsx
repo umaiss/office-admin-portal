@@ -16,7 +16,7 @@ export default function Avatar({ src, alt, initials, size = "w-8 h-8", grayscale
   }
   return (
     <div
-      className={`${size} rounded-full bg-surface-container-high flex items-center justify-center text-secondary font-bold text-xs shrink-0`}
+      className={`${size} rounded-full bg-surface-container-high flex items-center justify-center text-secondary font-semibold text-[11px] tracking-wide shrink-0`}
     >
       {initials}
     </div>

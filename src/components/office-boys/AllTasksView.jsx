@@ -81,7 +81,7 @@ export default function AllTasksView({ officeBoys, onClose, onSelectStaff }) {
 
   const statusStyle = {
     COMPLETED: "bg-emerald-50 text-emerald-700",
-    IN_PROGRESS: "bg-blue-50 text-blue-700",
+    IN_PROGRESS: "bg-surface-container-high text-on-surface-variant",
     PENDING: "bg-surface-container-high text-secondary",
     CANCELLED: "bg-error-container text-on-error-container",
   };
@@ -97,13 +97,13 @@ export default function AllTasksView({ officeBoys, onClose, onSelectStaff }) {
           <button
             onClick={handleExport}
             disabled={loading || !tasks.length}
-            className="h-10 px-4 rounded-lg border border-outline-variant bg-surface text-on-surface font-label-md text-label-md disabled:opacity-50"
+            className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 disabled:opacity-50"
           >
             Export
           </button>
           <button
             onClick={onClose}
-            className="h-10 w-10 flex items-center justify-center rounded-lg border border-outline-variant bg-surface hover:bg-surface-container-high transition-colors"
+            className="h-10 w-10 flex items-center justify-center rounded-lg border border-outline-variant bg-surface-container-lowest text-secondary hover:bg-surface-container-low hover:text-on-surface hover:border-outline transition-all duration-150"
           >
             <span className="material-symbols-outlined">close</span>
           </button>
@@ -208,9 +208,9 @@ export default function AllTasksView({ officeBoys, onClose, onSelectStaff }) {
           <div className="px-6 py-4 border-t border-outline-variant bg-surface flex items-center justify-between">
             <span className="text-secondary text-sm">{total} task records</span>
             <div className="flex gap-2">
-              <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="h-8 px-3 rounded border border-outline-variant disabled:opacity-40">Previous</button>
+              <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container-low hover:border-outline transition-all duration-150 disabled:opacity-40">Previous</button>
               <span className="h-8 px-3 flex items-center text-sm text-secondary">Page {page} of {totalPages}</span>
-              <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="h-8 px-3 rounded border border-outline-variant disabled:opacity-40">Next</button>
+              <button disabled={page >= totalPages} onClick={() => setPage(page + 1)} className="h-8 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container-low hover:border-outline transition-all duration-150 disabled:opacity-40">Next</button>
             </div>
           </div>
         </div>
@@ -243,7 +243,7 @@ export default function AllTasksView({ officeBoys, onClose, onSelectStaff }) {
               </div>
             )}
             <div className="mt-6 flex justify-end">
-              <button onClick={() => setDetail(null)} className="px-4 py-2 rounded-lg border border-outline-variant">Close</button>
+              <button onClick={() => setDetail(null)} className="px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150">Close</button>
             </div>
           </div>
         </div>

@@ -12,7 +12,14 @@ export default defineConfig({
     // real reverse proxy in front of it.
     proxy: {
       "/api": {
-        target: "http://13.60.233.201",
+        target: "http://13.205.21.213",
+        changeOrigin: true,
+      },
+      // NEW — /health/live, /health/ready (Health tag): liveness/readiness
+      // probes live outside /api/v1 on the real host, so they need their
+      // own proxy entry too.
+      "/health": {
+        target: "http://13.205.21.213",
         changeOrigin: true,
       },
     },

@@ -3,8 +3,7 @@ import { Link } from "react-router-dom";
 import Avatar from "../ui/Avatar.jsx";
 import StatusBadge from "../ui/StatusBadge.jsx";
 import CollapsibleSection from "./CollapsibleSection.jsx";
-import NewLedgerEntryDrawer from "../petty-cash/NewLedgerEntryDrawer.jsx";
-import { api, swaggerPettyCashApi } from "../../lib/api.js";
+import { api } from "../../lib/api.js";
 import { downloadCsv } from "../../utils/exportCsv.js";
 import { belongsToStaff, elapsedSince, extractRows, initials, km, money, todayKey } from "../../pages/office-boys/format.js";
 
@@ -32,7 +31,11 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
   const [reimbursements, setReimbursements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [entryDrawerOpen, setEntryDrawerOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetPassword, setResetPasswordValue] = useState("");
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetSaving, setResetSaving] = useState(false);
+  const [resetError, setResetError] = useState("");
 
   const [historyFrom, setHistoryFrom] = useState(daysAgoKey(7));
   const [historyTo, setHistoryTo] = useState(todayKey());
@@ -182,6 +185,33 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
   if (!row) return null;
   const status = row.status;
 
+  function generateRandomPassword() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    let out = "";
+    for (let i = 0; i < 10; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    setResetPasswordValue(out);
+    setResetConfirm(out);
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault();
+    if (resetPassword.length < 8) return setResetError("Password must contain at least 8 characters.");
+    if (resetPassword !== resetConfirm) return setResetError("Password confirmation does not match.");
+    setResetSaving(true);
+    setResetError("");
+    try {
+      await api.resetPassword(staffId, resetPassword);
+      setResetOpen(false);
+      setResetPasswordValue("");
+      setResetConfirm("");
+      onSaved?.(`Password reset for ${staffName}.`);
+    } catch (err) {
+      setResetError(err.message || "Unable to reset this account's password.");
+    } finally {
+      setResetSaving(false);
+    }
+  }
+
   return (
     <>
       {/* Overlay */}
@@ -214,38 +244,47 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
                 </div>
               </div>
             </div>
-            <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-surface-container-high text-secondary transition-colors shrink-0">
+            <button onClick={onClose} className="w-9 h-9 flex items-center justify-center rounded-full text-secondary hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all duration-150 shrink-0">
               <span className="material-symbols-outlined text-xl">close</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 mt-4">
+          <div className="flex items-center gap-2 mt-3">
             <Link
               to={`/office-boys/staff/${staffId}`}
-              className="text-xs text-secondary hover:text-primary flex items-center gap-1"
-              title="Copy a shareable link to this staff member"
+              className="text-xs text-secondary hover:text-primary flex items-center gap-1 min-w-0"
+              title={`Copy a shareable link — full ID ${staffId}`}
             >
-              <span className="material-symbols-outlined text-sm">link</span>
-              ID: {staffId}
+              <span className="material-symbols-outlined text-sm shrink-0">link</span>
+              <span className="truncate font-mono">ID: {String(staffId || "").slice(0, 8)}…</span>
             </Link>
-            <span className="flex-1" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mt-3">
             <button
               onClick={() => onEdit(row)}
-              className="h-9 px-3 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm font-medium hover:bg-surface-container-high transition-colors"
+              className="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-sm font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 whitespace-nowrap flex items-center gap-1.5"
             >
+              <span className="material-symbols-outlined text-sm">edit</span>
               Edit
             </button>
             <button
               onClick={() => onToggleActive(row)}
-              className="h-9 px-3 rounded-lg border border-outline-variant bg-surface text-on-surface text-sm font-medium hover:bg-surface-container-high transition-colors"
+              className={`h-9 px-3 rounded-lg border text-sm font-medium transition-all duration-150 whitespace-nowrap flex items-center gap-1.5 ${
+                row.isActive
+                  ? "border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low hover:border-outline"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              }`}
             >
+              <span className="material-symbols-outlined text-sm">{row.isActive ? "toggle_off" : "toggle_on"}</span>
               {row.isActive ? "Deactivate" : "Activate"}
             </button>
             <button
-              onClick={() => setEntryDrawerOpen(true)}
-              className="h-9 px-3 rounded-lg bg-primary-container text-on-primary text-sm font-medium shadow-sm"
+              onClick={() => { setResetError(""); setResetPasswordValue(""); setResetConfirm(""); setResetOpen(true); }}
+              className="h-9 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-sm font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 whitespace-nowrap flex items-center gap-1.5"
             >
-              + New Entry
+              <span className="material-symbols-outlined text-sm">lock_reset</span>
+              Reset Password
             </button>
           </div>
         </div>
@@ -269,28 +308,6 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
               </div>
             ))}
           </div>
-
-          {/* Live Location */}
-          <CollapsibleSection icon="location_on" title="Live Location" subtitle="Current position and tracking status" defaultOpen>
-            <div className="rounded-lg border border-outline-variant bg-surface-container-low h-40 flex flex-col items-center justify-center gap-2 text-secondary">
-              <span className="material-symbols-outlined text-3xl">
-                {status === "ON_TASK" ? "pin_drop" : "location_off"}
-              </span>
-              <p className="text-sm text-center px-4">
-                {status === "ON_TASK"
-                  ? `En route${row.task?.destination ? ` to ${row.task.destination}` : ""} — map view requires a live GPS feed, which the backend does not currently expose.`
-                  : "No live GPS feed for this office boy right now."}
-              </p>
-            </div>
-            <div className="flex items-center justify-between mt-3 text-sm">
-              <span className="text-secondary">Tracking status</span>
-              <StatusBadge label={STATUS_LABEL[status]} />
-            </div>
-            <div className="flex items-center justify-between mt-2 text-sm">
-              <span className="text-secondary">Last updated</span>
-              <span className="text-on-surface">{row.task?.updatedAt ? new Date(row.task.updatedAt).toLocaleTimeString() : "—"}</span>
-            </div>
-          </CollapsibleSection>
 
           {/* Today's Activity */}
           <CollapsibleSection
@@ -382,7 +399,7 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
             badge={
               <button
                 onClick={(e) => { e.stopPropagation(); handleExportExpenses(); }}
-                className="text-xs text-primary font-semibold hover:underline"
+                className="text-xs text-primary font-semibold hover:underline underline-offset-2 transition-colors duration-150"
               >
                 Export
               </button>
@@ -478,15 +495,65 @@ export default function StaffDetailDrawer({ row, open, onClose, onEdit, onToggle
         </div>
       </div>
 
-      <NewLedgerEntryDrawer
-        open={entryDrawerOpen}
-        onClose={() => setEntryDrawerOpen(false)}
-        defaultEntryDate={todayKey()}
-        onSave={async (payload) => {
-          await swaggerPettyCashApi.createEntry({ ...payload, staffId: payload.staffId || staffId });
-          onSaved?.("Entry saved.");
-        }}
-      />
+      {resetOpen && (
+        <div className="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4" onClick={() => setResetOpen(false)}>
+          <form onSubmit={handleResetPassword} onClick={(e) => e.stopPropagation()} className="w-full max-w-md bg-surface-container-lowest rounded-xl shadow-xl p-6 space-y-4">
+            <div>
+              <h2 className="font-headline-md text-headline-md text-on-surface">Reset password</h2>
+              <p className="text-sm text-secondary mt-1">Set a new password for {staffName}'s account. Share it with them securely — this does not notify them automatically.</p>
+            </div>
+            {resetError && <div className="rounded-lg bg-error-container text-on-error-container px-4 py-3 text-sm">{resetError}</div>}
+            <div>
+              <label className="text-sm font-medium text-on-surface">New password</label>
+              <div className="flex gap-2 mt-1">
+                <input
+                  autoFocus
+                  required
+                  minLength={8}
+                  type="text"
+                  value={resetPassword}
+                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                  className="flex-1 h-11 px-3 border border-outline-variant rounded-lg font-mono text-sm"
+                  placeholder="At least 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={generateRandomPassword}
+                  className="h-11 px-3 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface text-sm font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 whitespace-nowrap"
+                >
+                  Generate
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-on-surface">Confirm password</label>
+              <input
+                required
+                minLength={8}
+                type="text"
+                value={resetConfirm}
+                onChange={(e) => setResetConfirm(e.target.value)}
+                className="w-full h-11 px-3 mt-1 border border-outline-variant rounded-lg font-mono text-sm"
+              />
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setResetOpen(false)}
+                className="flex-1 h-10 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={resetSaving}
+                className="flex-1 h-10 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold shadow-sm hover:bg-primary-hover hover:shadow-md active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:shadow-none"
+              >
+                {resetSaving ? "Resetting…" : "Reset password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }

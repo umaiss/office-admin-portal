@@ -61,7 +61,7 @@ export default function AddOfficeBoyModal({ open, onClose, editing, onSaved }) {
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 h-11 rounded-lg border border-outline-variant text-on-surface font-label-md text-label-md"
+            className="flex-1 h-11 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline active:scale-[0.99] transition-all duration-150"
           >
             Cancel
           </button>
@@ -69,7 +69,7 @@ export default function AddOfficeBoyModal({ open, onClose, editing, onSaved }) {
             form="office-boy-form"
             type="submit"
             disabled={saving}
-            className="flex-1 h-11 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md disabled:opacity-60"
+            className="flex-1 h-11 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold shadow-sm hover:bg-primary-hover hover:shadow-md active:scale-[0.99] transition-all duration-150 disabled:opacity-60 disabled:shadow-none"
           >
             {saving ? "Saving…" : editing ? "Save changes" : "Add office boy"}
           </button>

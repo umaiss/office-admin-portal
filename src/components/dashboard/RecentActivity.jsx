@@ -1,29 +1,62 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import EmptyState from "../ui/EmptyState.jsx";
+import { SkeletonRows } from "../ui/Skeleton.jsx";
+import StatusBadge from "../ui/StatusBadge.jsx";
 
+const STATUS_COLOR = { COMPLETED: "green", IN_PROGRESS: "gray", CANCELLED: "gray", PENDING: "amber", NEEDS_REVIEW: "amber", MANUAL: "gray", TASK: "gray" };
+
+/**
+ * A compact activity table (icon, event, related entity, status, time)
+ * instead of a dotted timeline — reads more like a real operations log and
+ * scales better once there are more than a handful of events.
+ */
 export default function RecentActivity({ events = [], loading = false }) {
   const navigate = useNavigate();
   return (
-    <div className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant rounded-xl p-stack-lg shadow-[0_4px_6px_-2px_rgba(0,0,0,0.02)]">
-      <div className="flex justify-between items-center mb-stack-md border-b border-outline-variant pb-4">
+    <div className="lg:col-span-2 bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm overflow-hidden">
+      <div className="flex justify-between items-center px-6 py-4 border-b border-outline-variant">
         <h2 className="font-headline-md text-headline-md text-on-surface">Recent Activity</h2>
-        <button onClick={() => navigate("/office-boys/task-activity")} className="text-primary font-label-md text-label-md hover:underline">View All</button>
+        <button onClick={() => navigate("/office-boys")} className="text-primary font-label-md text-label-md font-semibold hover:underline underline-offset-2 transition-colors duration-150">View All</button>
       </div>
-      <div className="relative pl-6 border-l border-outline-variant space-y-stack-lg mt-4">
-        {loading && <div className="py-8 text-secondary font-body-md text-body-md">Loading live activity…</div>}
-        {!loading && events.length === 0 && <div className="py-8 text-secondary font-body-md text-body-md">No recent backend activity.</div>}
-        {!loading && events.map((event, index) => (
-          <div className="relative" key={event.id || index}>
-            <div className={`absolute -left-[31px] top-1 w-3 h-3 rounded-full ${event.color || "bg-primary"} ring-4 ring-surface-container-lowest`} />
-            <div className="flex flex-col gap-1">
-              <span className="font-label-md text-label-md text-secondary">{event.time}</span>
-              <p className="font-body-md text-body-md text-on-surface">{event.text}</p>
-              {event.meta && <p className="font-body-md text-body-md text-secondary text-sm">{event.meta}</p>}
-              {event.status && <span className="inline-flex items-center gap-1 px-2 py-1 bg-surface-container-low text-secondary font-label-md text-label-md rounded w-max mt-1">{event.status}</span>}
-            </div>
-          </div>
-        ))}
-      </div>
+
+      {!loading && events.length === 0 ? (
+        <EmptyState icon="history" title="No recent activity" description="Activity from office boys, tasks and expenses will appear here." compact />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-surface border-b border-outline-variant">
+                <th className="py-2.5 px-6 font-label-md text-label-md text-secondary">Event</th>
+                <th className="py-2.5 px-4 font-label-md text-label-md text-secondary">Related</th>
+                <th className="py-2.5 px-4 font-label-md text-label-md text-secondary">Status</th>
+                <th className="py-2.5 px-6 font-label-md text-label-md text-secondary text-right">Time</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant">
+              {loading ? (
+                <SkeletonRows columns={4} rows={5} />
+              ) : (
+                events.map((event, index) => (
+                  <tr key={event.id || index} className="hover:bg-surface-container-low transition-colors duration-150">
+                    <td className="py-3 px-6">
+                      <div className="flex items-center gap-2.5">
+                        <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${event.kind === "cash" ? "bg-warning-container text-warning" : "bg-info-container text-info"}`}>
+                          <span className="material-symbols-outlined text-[15px]">{event.kind === "cash" ? "payments" : "task_alt"}</span>
+                        </span>
+                        <span className="font-body-md text-body-md text-on-surface">{event.text}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-sm text-secondary whitespace-nowrap">{event.meta || "—"}</td>
+                    <td className="py-3 px-4">{event.status && <StatusBadge label={event.status.replace("_", " ")} color={STATUS_COLOR[event.status] || "gray"} />}</td>
+                    <td className="py-3 px-6 text-sm text-secondary text-right whitespace-nowrap">{event.time}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

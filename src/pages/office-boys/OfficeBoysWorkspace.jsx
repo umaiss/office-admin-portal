@@ -6,9 +6,10 @@ import OfficeBoysTable from "../../components/office-boys/OfficeBoysTable.jsx";
 import StaffDetailDrawer from "../../components/office-boys/StaffDetailDrawer.jsx";
 import AllTasksView from "../../components/office-boys/AllTasksView.jsx";
 import AddOfficeBoyModal from "../../components/office-boys/AddOfficeBoyModal.jsx";
+import ReimbursementsView from "../../components/office-boys/ReimbursementsView.jsx";
 import { useOfficeBoysData } from "./useOfficeBoysData.js";
 import { useToast } from "../../context/ToastContext.jsx";
-import { api } from "../../lib/api.js";
+import { api, downloadBlob } from "../../lib/api.js";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -38,6 +39,8 @@ export default function OfficeBoysWorkspace() {
   const [selected, setSelected] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [allTasksOpen, setAllTasksOpen] = useState(false);
+  const [reimbOpen, setReimbOpen] = useState(false);
+  const [exportingStats, setExportingStats] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -99,6 +102,18 @@ export default function OfficeBoysWorkspace() {
     }
   }
 
+  async function handleExportStats() {
+    setExportingStats(true);
+    try {
+      const result = await api.export("/admin/office-boys/stats/export");
+      downloadBlob(result, "office-boy-stats.xlsx");
+    } catch (e) {
+      showToast(e.message || "Unable to export office boy statistics.");
+    } finally {
+      setExportingStats(false);
+    }
+  }
+
   return (
     <>
       <TopBar
@@ -107,14 +122,21 @@ export default function OfficeBoysWorkspace() {
           <>
             <button
               onClick={() => setAllTasksOpen(true)}
-              className="hidden md:flex items-center gap-2 px-4 py-2 rounded-lg border border-outline-variant bg-surface text-on-surface hover:bg-surface-container-high transition-colors font-label-md text-label-md"
+              className="hidden md:flex items-center gap-2 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150"
             >
               <span className="material-symbols-outlined text-sm">list_alt</span>
               All Tasks
             </button>
             <button
+              onClick={() => setReimbOpen(true)}
+              className="hidden md:flex items-center gap-2 px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150"
+            >
+              <span className="material-symbols-outlined text-sm">payments</span>
+              Reimbursements
+            </button>
+            <button
               onClick={() => { setEditing(null); setAddOpen(true); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary hover:bg-primary transition-colors shadow-sm font-label-md text-label-md"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md font-semibold shadow-sm hover:bg-primary-hover hover:shadow-md active:scale-[0.99] transition-all duration-150"
             >
               <span className="material-symbols-outlined text-sm">person_add</span>
               Add Office Boy
@@ -148,7 +170,7 @@ export default function OfficeBoysWorkspace() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by name or phone…"
-                className="pl-9 pr-4 h-10 w-full bg-surface-container-lowest border border-outline-variant rounded-lg font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-shadow"
+                className="pl-9 pr-4 h-10 w-full bg-surface-container-lowest border border-outline-variant rounded-lg font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary transition-colors duration-150"
               />
             </div>
             <select
@@ -168,9 +190,16 @@ export default function OfficeBoysWorkspace() {
               {lastUpdated ? "Live" : "Loading…"}
             </span>
             <button
+              onClick={handleExportStats}
+              disabled={exportingStats || loading}
+              className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 disabled:opacity-50"
+            >
+              {exportingStats ? "Exporting…" : "Export Stats"}
+            </button>
+            <button
               onClick={() => refresh()}
               disabled={loading}
-              className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md disabled:opacity-50"
+              className="h-10 px-4 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline transition-all duration-150 disabled:opacity-50"
             >
               Refresh
             </button>
@@ -200,6 +229,13 @@ export default function OfficeBoysWorkspace() {
           officeBoys={rows}
           onClose={() => setAllTasksOpen(false)}
           onSelectStaff={openStaffById}
+        />
+      )}
+
+      {reimbOpen && (
+        <ReimbursementsView
+          officeBoys={rows}
+          onClose={() => setReimbOpen(false)}
         />
       )}
 

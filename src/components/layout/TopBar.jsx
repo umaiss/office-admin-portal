@@ -34,7 +34,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
             return (
               <React.Fragment key={crumb}>
                 {index > 0 && (
-                  <span className="material-symbols-outlined text-sm">
+                  <span className="material-symbols-outlined text-[16px]">
                     chevron_right
                   </span>
                 )}
@@ -58,7 +58,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
               tab.current ? (
                 <span
                   key={tab.label}
-                  className="h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md font-semibold"
+                  className="h-full flex items-center py-4 border-b-2 border-primary text-primary transition-colors duration-150 font-label-md text-label-md font-bold"
                 >
                   {tab.label}
                 </span>
@@ -69,8 +69,8 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
                   end={tab.end}
                   className={({ isActive }) =>
                     isActive
-                      ? "h-full flex items-center py-4 border-b-2 border-primary text-primary font-label-md text-label-md font-semibold transition-colors"
-                      : "h-full flex items-center py-4 border-b-2 border-transparent text-secondary hover:text-on-surface font-label-md text-label-md transition-colors"
+                      ? "h-full flex items-center py-4 border-b-2 border-primary text-primary transition-colors duration-150 font-label-md text-label-md font-bold"
+                      : "h-full flex items-center py-4 border-b-2 border-transparent text-secondary hover:text-on-surface hover:border-outline-variant font-label-md text-label-md font-medium transition-colors duration-150"
                   }
                 >
                   {tab.label}
@@ -88,7 +88,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
           {/* Notifications */}
           <Dropdown
             trigger={
-              <button className="relative p-2 rounded-full text-secondary hover:bg-surface-container-high transition-colors">
+              <button className="relative p-2 rounded-full text-secondary hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all duration-150">
                 <span className="material-symbols-outlined">
                   notifications
                 </span>
@@ -112,7 +112,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
           {/* Help */}
           <Dropdown
             trigger={
-              <button className="p-2 rounded-full text-secondary hover:bg-surface-container-high transition-colors">
+              <button className="p-2 rounded-full text-secondary hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all duration-150">
                 <span className="material-symbols-outlined">
                   help_outline
                 </span>
@@ -122,7 +122,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
           >
             <div className="p-2">
               <a
-                href="http://13.60.233.201/api/docs"
+                href="http://13.205.21.213/api/docs"
                 target="_blank"
                 rel="noreferrer"
                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md transition-colors"
@@ -132,22 +132,6 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
                 </span>
                 Swagger API documentation
               </a>
-              <button
-                onClick={() => window.dispatchEvent(new CustomEvent("officeos:shortcuts"))}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-surface-container-low text-on-surface font-body-md text-body-md transition-colors"
-              >
-                <span className="material-symbols-outlined text-[18px] text-secondary">
-                  keyboard
-                </span>
-                Keyboard shortcuts
-              </button>
-              <div className="w-full flex items-center gap-3 px-3 py-2.5 text-secondary font-body-md text-body-md">
-
-                <span className="material-symbols-outlined text-[18px] text-secondary">
-                  support_agent
-                </span>
-                Support endpoint unavailable
-              </div>
             </div>
           </Dropdown>
         </div>
@@ -156,7 +140,7 @@ export default function TopBar({ breadcrumb = [], tabs = [], actions = null }) {
         <Dropdown
           width="w-60"
           trigger={
-            <div className="w-8 h-8 rounded-full bg-surface-container-highest overflow-hidden border border-outline-variant cursor-pointer ml-1 shrink-0">
+            <div className="w-8 h-8 rounded-full bg-surface-container-highest overflow-hidden border border-outline-variant cursor-pointer ml-1 shrink-0 transition-shadow duration-150 hover:shadow-sm">
               <img
                 alt="User Profile"
                 className="w-full h-full object-cover"

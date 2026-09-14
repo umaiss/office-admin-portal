@@ -1,10 +1,38 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { RadialBar, RadialBarChart, PolarAngleAxis } from "recharts";
 import Avatar from "../../components/ui/Avatar.jsx";
 import StatusBadge from "../../components/ui/StatusBadge.jsx";
+import StatTile from "../../components/dashboard/StatTile.jsx";
 import Dropdown from "../../components/common/Dropdown.jsx";
 import Modal from "../../components/common/Modal.jsx";
 import EmployeeFormModal from "../../components/employees/EmployeeFormModal.jsx";
 import EmployeeStatsModal from "../../components/employees/EmployeeStatsModal.jsx";
+
+// Small radial "slots used" gauge — same visual language as the Dashboard's
+// Petty Cash Health ring, so the KPI row reads as one real statistic (how
+// full is the roster) plus three supporting figures, instead of four
+// identical bordered boxes.
+function ActiveSlotsTile({ active, max }) {
+  const pct = max ? Math.round((active / max) * 100) : 0;
+  const data = [{ value: pct, fill: "#c81e3a" }];
+  return (
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm px-5 py-4 flex items-center gap-4">
+      <div className="w-14 h-14 relative shrink-0">
+        <RadialBarChart width={56} height={56} innerRadius="70%" outerRadius="100%" barSize={6} data={data} startAngle={90} endAngle={-270}>
+          <PolarAngleAxis type="number" domain={[0, 100]} angleAxisId={0} tick={false} />
+          <RadialBar background={{ fill: "#f2f4f6" }} dataKey="value" cornerRadius={6} />
+        </RadialBarChart>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <span className="text-[11px] font-bold text-on-surface">{pct}%</span>
+        </div>
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="font-label-md text-label-md text-secondary truncate">Active Slots</p>
+        <div className="font-headline-md text-headline-md text-on-surface">{active} / {max}</div>
+      </div>
+    </div>
+  );
+}
 import { downloadCsv } from "../../utils/exportCsv.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import {
@@ -176,7 +204,7 @@ export default function EmployeesManagement() {
         <div className="flex items-center gap-3">
           <button
             onClick={handleExport}
-            className="h-10 px-4 border border-outline-variant text-on-surface rounded-lg font-label-md text-label-md hover:bg-surface-container-highest/50 transition-all"
+            className="h-10 px-4 border border-outline-variant bg-surface-container-lowest text-on-surface rounded-lg font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline active:scale-[0.99] transition-all duration-150"
           >
             Export
           </button>
@@ -184,7 +212,7 @@ export default function EmployeesManagement() {
             onClick={() => setFormModal({ mode: "create" })}
             disabled={kpis.remaining === 0}
             title={kpis.remaining === 0 ? "10 employees are already active — deactivate one first." : ""}
-            className="h-10 px-4 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md hover:bg-primary transition-all shadow-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 px-4 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md font-semibold shadow-sm hover:bg-primary-hover hover:shadow-md active:scale-[0.99] transition-all duration-150 flex items-center gap-2 disabled:opacity-50 disabled:shadow-none disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-sm">add</span>
             New Employee
@@ -192,26 +220,23 @@ export default function EmployeesManagement() {
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI row — one real gauge (how full the 10-slot roster is) plus
+          three supporting stat tiles, instead of four identical boxes. */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">Total Employees</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">{kpis.total}</div>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">Active</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">{kpis.active} / {MAX_ACTIVE}</div>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">Slots Remaining</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">{kpis.remaining}</div>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm border-l-4 border-l-primary">
-          <span className="font-label-md text-label-md text-secondary">Total Hours Saved</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">
-            {totalHoursSaved === null ? "—" : `${totalHoursSaved} hrs`}
-          </div>
-        </div>
+        <ActiveSlotsTile active={kpis.active} max={MAX_ACTIVE} />
+        <StatTile title="Total Employees" value={kpis.total} icon="groups" tone="neutral" />
+        <StatTile
+          title="Slots Remaining"
+          value={kpis.remaining}
+          icon="event_seat"
+          tone={kpis.remaining === 0 ? "warning" : "success"}
+        />
+        <StatTile
+          title="Total Hours Saved"
+          value={totalHoursSaved === null ? "—" : `${totalHoursSaved} hrs`}
+          icon="schedule"
+          tone="brand"
+        />
       </div>
 
       {/* Table */}
@@ -225,7 +250,7 @@ export default function EmployeesManagement() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name or department..."
-              className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-variant bg-surface-container-lowest focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 font-body-md text-body-md transition-shadow"
+              className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary font-body-md text-body-md transition-colors duration-150"
               type="text"
             />
           </div>
@@ -286,7 +311,7 @@ export default function EmployeesManagement() {
                         align="right"
                         width="w-52"
                         trigger={
-                          <button className="p-2 rounded-full text-secondary hover:bg-surface-container-high transition-colors">
+                          <button className="p-2 rounded-full text-secondary hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all duration-150">
                             <span className="material-symbols-outlined text-[20px]">more_vert</span>
                           </button>
                         }
@@ -342,7 +367,7 @@ export default function EmployeesManagement() {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p-1 rounded-md text-secondary hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span className="material-symbols-outlined">chevron_left</span>
             </button>
@@ -350,7 +375,7 @@ export default function EmployeesManagement() {
               <button
                 key={p}
                 onClick={() => setPage(p)}
-                className={`w-8 h-8 rounded font-label-md text-label-md flex items-center justify-center transition-colors ${
+                className={`w-8 h-8 rounded-lg font-label-md text-label-md font-medium flex items-center justify-center transition-all duration-150 ${
                   p === currentPage ? "bg-primary-container text-on-primary" : "text-secondary hover:bg-surface-container-high"
                 }`}
               >
@@ -360,7 +385,7 @@ export default function EmployeesManagement() {
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="p-1 rounded text-secondary hover:bg-surface-container-high transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="p-1 rounded-md text-secondary hover:bg-surface-container-high hover:text-on-surface transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span className="material-symbols-outlined">chevron_right</span>
             </button>

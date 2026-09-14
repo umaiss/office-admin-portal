@@ -6,12 +6,14 @@
  * client already used by AuthContext.jsx and services/employeesApi.js for
  * the rest of the app. That means:
  *   - one shared token store / refresh flow (no duplicate login state)
- *   - the same http://13.60.233.201/api/v1 backend, same dev proxy
+ *   - the same http://13.205.21.213/api/v1 backend, same dev proxy
  *   - a 401 here triggers the same "officeos:auth-expired" bounce-to-login
  *     as everywhere else in the app
  *
- * All paths below were verified against the real Swagger docs
- * (http://13.60.233.201/api/docs) on 2026-08-19 — see route comments.
+ * All paths below were originally verified against the real Swagger docs
+ * on 2026-08-19 (then hosted at 13.60.233.201) — see route comments.
+ * Backend moved to http://13.205.21.213 on 2026-09-09; same API, same
+ * paths, confirmed against the Swagger docs at that address.
  */
 
 import { apiFetch } from "../services/apiClient.js";
@@ -47,7 +49,7 @@ async function fetchBlob(path) {
 }
 
 // ---------------------------------------------------------------------------
-// Admin / Auth / Users — https://13.60.233.201/api/docs (Admin, Auth, Users tags)
+// Admin / Auth / Users — https://13.205.21.213/api/docs (Admin, Auth, Users tags)
 // ---------------------------------------------------------------------------
 
 export const api = {
@@ -74,6 +76,11 @@ export const api = {
   adminTask: (id) => apiFetch(`/admin/tasks/${id}`),
   adminOfficeBoyStats: (query = "") => apiFetch(`/admin/office-boys/stats${query ? `?${query}` : ""}`),
   adminOfficeBoyStat: (id, query = "") => apiFetch(`/admin/office-boys/${id}/stats${query ? `?${query}` : ""}`),
+  // NEW — GET /admin/receipts: the settlement/receipts feed behind the
+  // Petty Cash tag's "receipts and settlement details" description. Not
+  // the same as swaggerPettyCashApi.listEntries (ledger entries) — this
+  // is the admin-wide receipts view across every office boy's tasks.
+  adminReceipts: (query = "") => apiFetch(`/admin/receipts${query ? `?${query}` : ""}`),
   reimbursements: (query = "") => apiFetch(`/admin/reimbursements${query ? `?${query}` : ""}`),
   reimbursementRates: () => apiFetch("/admin/reimbursement-rates"),
   createRate: (body) => apiFetch("/admin/reimbursement-rates", { method: "POST", body }),

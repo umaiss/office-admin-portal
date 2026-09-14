@@ -156,7 +156,7 @@ export default function EmployeeStatsModal({ open, onClose, loading, stats, empl
             <summary className="cursor-pointer font-label-md text-label-md text-secondary hover:text-on-surface transition-colors">
               Raw response
             </summary>
-            <pre className="mt-2 p-3 rounded-lg bg-surface-container-low text-[11px] text-on-surface overflow-x-auto max-h-56 overflow-y-auto">
+            <pre className="mt-2 p-3 rounded-lg bg-surface-container-low font-mono-sm text-[11px] text-on-surface overflow-x-auto max-h-56 overflow-y-auto">
               {JSON.stringify(stats, null, 2)}
             </pre>
           </details>

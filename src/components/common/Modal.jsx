@@ -18,7 +18,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
         onClick={onClose}
       />
       <div
-        className={`relative w-full ${width} bg-surface-container-lowest rounded-xl shadow-2xl border border-outline-variant animate-[fadeIn_0.15s_ease-out] max-h-[90vh] flex flex-col`}
+        className={`relative w-full ${width} bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant animate-[fadeIn_0.15s_ease-out] max-h-[90vh] flex flex-col`}
       >
         <div className="p-6 border-b border-outline-variant flex justify-between items-start shrink-0">
           <div>
@@ -33,7 +33,7 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full hover:bg-surface-container-high flex items-center justify-center text-secondary transition-colors shrink-0"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-secondary hover:bg-surface-container-high hover:text-on-surface active:scale-95 transition-all duration-150 shrink-0"
           >
             <span className="material-symbols-outlined text-[20px]">
               close

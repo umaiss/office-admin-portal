@@ -28,7 +28,7 @@ export function ToastProvider({ children }) {
           <div
             key={t.id}
             onClick={() => dismissToast(t.id)}
-            className={`pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg border font-body-md text-body-md cursor-pointer animate-[fadeIn_0.2s_ease-out] max-w-sm ${
+            className={`pointer-events-auto flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border font-body-md text-body-md cursor-pointer animate-[fadeIn_0.2s_ease-out] max-w-sm ${
               t.type === "error"
                 ? "bg-error-container text-on-error-container border-error"
                 : "bg-surface-container-lowest text-on-surface border-outline-variant"

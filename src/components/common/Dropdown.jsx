@@ -31,7 +31,7 @@ export default function Dropdown({ trigger, children, align = "right", width = "
         <div
           className={`absolute top-full mt-2 ${
             align === "right" ? "right-0" : "left-0"
-          } ${width} bg-surface-container-lowest border border-outline-variant rounded-xl shadow-xl z-50 overflow-hidden animate-[fadeIn_0.15s_ease-out]`}
+          } ${width} bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg z-50 overflow-hidden animate-[fadeIn_0.15s_ease-out]`}
           onClick={() => setOpen(false)}
         >
           {children}

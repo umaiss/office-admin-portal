@@ -66,7 +66,7 @@ export default function EmployeeFormModal({ open, employee, onClose, onSubmit, s
             type="submit"
             form="employee-form"
             disabled={submitting}
-            className="flex-1 h-10 rounded-lg font-label-md text-label-md text-on-primary bg-primary-container hover:bg-primary transition-colors disabled:opacity-60"
+            className="flex-1 h-10 rounded-lg font-label-md text-label-md text-on-primary bg-primary-container hover:bg-primary-hover transition-colors disabled:opacity-60"
           >
             {submitting ? "Saving..." : isEdit ? "Save Changes" : "Create Employee"}
           </button>

@@ -18,7 +18,7 @@ const DONUT_COLORS = ["#af101a", "#49596e", "#5f5e5e", "#8f6f6c", "#c8382f", "#6
 function TrendTooltip({ active, payload, label }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg px-3 py-2">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg px-3 py-2">
       <p className="font-body-md text-body-md font-semibold text-on-surface">{label}</p>
       <p className="font-label-md text-label-md text-secondary">{payload[0].value} tasks</p>
     </div>
@@ -29,7 +29,7 @@ function DonutTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg px-3 py-2">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg px-3 py-2">
       <p className="font-body-md text-body-md font-semibold text-on-surface">{row.label}</p>
       <p className="font-label-md text-label-md text-secondary">{row.value} tasks</p>
     </div>

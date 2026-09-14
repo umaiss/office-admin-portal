@@ -80,14 +80,14 @@ export default function Login() {
               <label className="font-label-md text-label-md font-medium text-on-surface-variant">Email</label>
               <div className="relative">
                 <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-secondary">mail</span>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@officeos.com" className="h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest pl-11 pr-3 font-body-md text-body-md outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10" autoFocus />
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@officeos.com" className="h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest pl-11 pr-3 font-body-md text-body-md outline-none transition-colors duration-150 focus:border-primary" autoFocus />
               </div>
             </div>
             <div className="space-y-2">
               <label className="font-label-md text-label-md font-medium text-on-surface-variant">Password</label>
               <div className="relative">
                 <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[19px] text-secondary">lock</span>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest pl-11 pr-3 font-body-md text-body-md outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10" />
+                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest pl-11 pr-3 font-body-md text-body-md outline-none transition-colors duration-150 focus:border-primary" />
               </div>
             </div>
           </div>

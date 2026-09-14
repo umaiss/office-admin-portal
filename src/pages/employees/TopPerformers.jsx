@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Avatar from "../../components/ui/Avatar.jsx";
+import StatTile from "../../components/dashboard/StatTile.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 import {
   MONTH_NAMES,
@@ -23,11 +24,36 @@ import AnalyticsTrackingTable from "../../components/employees/AnalyticsTracking
 
 const RANK_COLORS = ["#af101a", "#c8382f", "#d8534b", "#617188", "#617188", "#617188", "#8f6f6c", "#8f6f6c", "#8f6f6c", "#8f6f6c"];
 
+// Spotlight card for #1 — one real hero figure instead of a fourth identical
+// bordered box, matching the Dashboard's "vary the presentation" direction.
+function TopPerformerSpotlight({ employee, hours, loading }) {
+  return (
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 flex flex-col items-center text-center justify-center h-full">
+      <span className="text-[11px] uppercase tracking-wide font-semibold text-secondary">Top Performer</span>
+      {loading ? (
+        <div className="w-16 h-16 rounded-full bg-surface-container-high animate-pulse my-3" />
+      ) : (
+        <div className="w-16 h-16 rounded-full bg-primary-fixed flex items-center justify-center text-primary font-bold text-xl my-3 shrink-0">
+          {employee?.initials || "—"}
+        </div>
+      )}
+      <p className="font-headline-md text-headline-md text-on-surface truncate max-w-full">
+        {loading ? "Loading…" : employee?.name || "No data yet"}
+      </p>
+      <p className="text-sm text-secondary mt-1">{employee?.department || "—"}</p>
+      <div className="mt-4 pt-4 border-t border-outline-variant w-full">
+        <span className="font-display-lg text-display-lg text-primary">{loading ? "—" : hours ?? "—"}</span>
+        <span className="text-secondary text-sm ml-1">hrs saved</span>
+      </div>
+    </div>
+  );
+}
+
 function CustomTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   const row = payload[0].payload;
   return (
-    <div className="bg-surface-container-lowest border border-outline-variant rounded-lg shadow-lg px-3 py-2">
+    <div className="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-lg px-3 py-2">
       <p className="font-body-md text-body-md font-semibold text-on-surface">{row.name}</p>
       <p className="font-label-md text-label-md text-secondary">{row.hoursSaved} hrs saved</p>
     </div>
@@ -193,7 +219,7 @@ export default function TopPerformers() {
         <button
           onClick={handleExport}
           disabled={exporting}
-          className="h-10 px-4 border border-outline-variant text-on-surface rounded-lg font-label-md text-label-md hover:bg-surface-container-highest/50 transition-all flex items-center gap-2 disabled:opacity-60"
+          className="h-10 px-4 border border-outline-variant bg-surface-container-lowest text-on-surface rounded-lg font-label-md text-label-md font-medium hover:bg-surface-container-low hover:border-outline active:scale-[0.99] transition-all duration-150 flex items-center gap-2 disabled:opacity-60"
         >
           <span className="material-symbols-outlined text-sm">download</span>
           {exporting ? "Exporting..." : "Export .xlsx"}
@@ -213,7 +239,7 @@ export default function TopPerformers() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by employee or task..."
-            className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-variant bg-surface-container-lowest focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 font-body-md text-body-md transition-shadow"
+            className="w-full h-10 pl-10 pr-4 rounded-lg border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary font-body-md text-body-md transition-colors duration-150"
             type="text"
           />
         </div>
@@ -263,30 +289,21 @@ export default function TopPerformers() {
         )}
       </section>
 
-      {/* 3. KPI Cards — real ranking metrics + mock time-logged, one row */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter">
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm border-l-4 border-l-primary">
-          <span className="font-label-md text-label-md text-secondary">Total Hours Saved (Top 10)</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">{totalHours} hrs</div>
+      {/* 3. KPI area — a spotlight hero for #1 plus three supporting stat
+          tiles, instead of four identically-bordered boxes. */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-stretch">
+        <div className="lg:col-span-3">
+          <TopPerformerSpotlight employee={topEmployee} hours={topEmployee?.hoursSaved} loading={rankingLoading} />
         </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">Top Performer</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2 truncate">
-            {topEmployee ? topEmployee.name : "—"}
-          </div>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">Avg Hours / Employee</span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">{avgHours} hrs</div>
-        </div>
-        <div className="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 shadow-sm">
-          <span className="font-label-md text-label-md text-secondary">
-            Total Time Logged <span className="normal-case text-[10px]">(preview)</span>
-          </span>
-          <div className="font-headline-lg text-headline-lg text-on-surface mt-2">
-            {formatHoursMinutes(totalTimeLogged.totalHours)}
-          </div>
-          <p className="font-label-md text-label-md text-secondary mt-1">{totalTimeLogged.totalTasks} tasks matching filters</p>
+        <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-gutter">
+          <StatTile title="Total Hours Saved (Top 10)" value={`${totalHours} hrs`} icon="military_tech" tone="brand" />
+          <StatTile title="Avg Hours / Employee" value={`${avgHours} hrs`} icon="bar_chart" tone="neutral" />
+          <StatTile
+            title="Total Time Logged (preview)"
+            value={formatHoursMinutes(totalTimeLogged.totalHours)}
+            icon="schedule"
+            tone="neutral"
+          />
         </div>
       </div>
 
